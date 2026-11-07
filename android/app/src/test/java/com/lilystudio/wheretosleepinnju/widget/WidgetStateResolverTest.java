@@ -368,6 +368,167 @@ public class WidgetStateResolverTest {
                 "new", normalized.todayCourses.get(0).id);
     }
 
+    private static Date onDate(String value) {
+        return WidgetStateResolver.parseIsoDate(value + "T07:00:00.000");
+    }
+
+    private static JSONObject semesterData() throws Exception {
+        JSONObject data = buildData(new JSONArray(), new JSONArray(), 1, 7,
+                "2026-11-08T18:00:00.000");
+        JSONArray courses = new JSONArray();
+        courses.put(buildCourse("odd", "单周课", 1, 2, 1)
+                .put("weeks", new JSONArray(new int[]{1, 3})));
+        courses.put(buildCourse("late", "双周下午课", 5, 2, 1)
+                .put("weeks", new JSONArray(new int[]{2})));
+        courses.put(buildCourse("early", "第二周才开课", 1, 2, 1)
+                .put("weeks", new JSONArray(new int[]{2})));
+        courses.put(buildCourse("sunday", "第二周周日课", 1, 2, 7)
+                .put("weeks", new JSONArray(new int[]{2})));
+        courses.put(buildCourse("unscheduled", "未排周次", 1, 2, 2)
+                .put("weeks", new JSONArray()));
+        data.put("semesterCourses", courses);
+        return data;
+    }
+
+    @Test
+    public void snapshotsIncludeEightDatesAndNextWeekOnlyCourses() throws Exception {
+        WidgetScheduleData data = WidgetScheduleData.fromJson(semesterData());
+        assertEquals(8, data.days.size());
+        assertTrue(data.days.containsKey("2026-11-08"));
+        assertTrue(data.days.containsKey("2026-11-15"));
+        assertFalse(data.days.containsKey("2026-11-16"));
+
+        WidgetScheduleData monday = WidgetStateResolver.normalizeForCurrentDay(data, onDate("2026-11-09"));
+        assertEquals(2, monday.currentWeek);
+        assertEquals(1, monday.currentWeekDay);
+        assertEquals(2, monday.todayCourses.size());
+        assertEquals("early", monday.todayCourses.get(0).id);
+        assertEquals("late", monday.todayCourses.get(1).id);
+    }
+
+    @Test
+    public void sundayPreviewUsesNextWeekSnapshot() throws Exception {
+        WidgetScheduleData data = WidgetScheduleData.fromJson(semesterData());
+        Date sundayNight = WidgetStateResolver.parseIsoDate("2026-11-08T21:00:00.000");
+        WidgetScheduleData sunday = WidgetStateResolver.normalizeForCurrentDay(data, sundayNight);
+        assertEquals("early", sunday.tomorrowCourses.get(0).id);
+        assertEquals(WidgetStateResolver.DisplayState.TOMORROW_PREVIEW,
+                WidgetStateResolver.determineDisplayState(sunday, null, null, false, sundayNight));
+    }
+
+    @Test
+    public void emptySnapshotIsKnownEmptyAndEmptyWeeksAreExcluded() throws Exception {
+        WidgetScheduleData data = WidgetScheduleData.fromJson(semesterData());
+        WidgetScheduleData tuesday = WidgetStateResolver.normalizeForCurrentDay(data, onDate("2026-11-10"));
+        assertNotNull(tuesday);
+        assertTrue(tuesday.todayCourses.isEmpty());
+        assertFalse(tuesday.hasCoursesToday);
+    }
+
+    @Test
+    public void lastCachedDateRemainsUsableWithoutTomorrowPreview() throws Exception {
+        WidgetScheduleData data = WidgetScheduleData.fromJson(semesterData());
+        WidgetScheduleData last = WidgetStateResolver.normalizeForCurrentDay(data, onDate("2026-11-15"));
+        assertEquals("sunday", last.todayCourses.get(0).id);
+        assertTrue(last.tomorrowCourses.isEmpty());
+        assertNull(WidgetStateResolver.normalizeForCurrentDay(data, onDate("2026-11-16")));
+        assertNull(WidgetStateResolver.normalizeForCurrentDay(data, onDate("2026-11-07")));
+    }
+
+    @Test
+    public void normalizationAndReloadNeverExtendSnapshotWindow() throws Exception {
+        JSONObject payload = semesterData();
+        WidgetScheduleData data = WidgetScheduleData.fromJson(payload);
+        WidgetScheduleData monday = WidgetStateResolver.normalizeForCurrentDay(data, onDate("2026-11-09"));
+        WidgetScheduleData again = WidgetStateResolver.normalizeForCurrentDay(monday, onDate("2026-11-09"));
+        assertEquals(2, again.currentWeek);
+        assertEquals("early", again.todayCourses.get(0).id);
+        assertNull(WidgetStateResolver.normalizeForCurrentDay(monday, onDate("2026-11-16")));
+        assertNull(WidgetStateResolver.normalizeForCurrentDay(
+                WidgetScheduleData.fromJson(payload), onDate("2026-11-16")));
+    }
+
+    @Test
+    public void oldWeeklyCacheOnlyProvidesDatesItActuallyKnows() throws Exception {
+        JSONObject payload = buildData(new JSONArray(), new JSONArray().put(
+                buildCourse("monday", "已缓存明日课程", 1, 2, 1)), 1, 7,
+                "2026-11-08T18:00:00.000");
+        WidgetScheduleData old = WidgetScheduleData.fromJson(payload);
+        assertEquals(2, old.days.size());
+        assertEquals("monday", WidgetStateResolver.normalizeForCurrentDay(old,
+                onDate("2026-11-09")).todayCourses.get(0).id);
+        assertNull(WidgetStateResolver.normalizeForCurrentDay(old, onDate("2026-11-10")));
+    }
+
+    @Test
+    public void oldWeeklyCacheKeepsKnownDaysWithinItsWeek() throws Exception {
+        JSONObject payload = buildData(new JSONArray(), new JSONArray(), 1, 1,
+                "2026-11-02T18:00:00.000");
+        payload.put("weekSchedule", new JSONObject().put("3", new JSONArray().put(
+                buildCourse("wednesday", "本周三", 1, 2, 3))));
+        WidgetScheduleData old = WidgetScheduleData.fromJson(payload);
+        assertEquals("wednesday", WidgetStateResolver.normalizeForCurrentDay(old,
+                onDate("2026-11-04")).todayCourses.get(0).id);
+        assertNull(WidgetStateResolver.normalizeForCurrentDay(old, onDate("2026-11-09")));
+    }
+
+    @Test
+    public void explicitEmptySemesterOverridesOldSnapshotCourses() throws Exception {
+        JSONObject payload = semesterData().put("semesterCourses", new JSONArray());
+        payload.put("todayCourses", new JSONArray().put(buildCourse("old", "旧课程", 1, 2, 7)));
+        WidgetScheduleData data = WidgetScheduleData.fromJson(payload);
+        assertEquals(8, data.days.size());
+        assertTrue(WidgetStateResolver.normalizeForCurrentDay(data,
+                onDate("2026-11-08")).todayCourses.isEmpty());
+    }
+
+    @Test
+    public void missingTimestampUsesLastUpdateButInvalidDatesExpire() throws Exception {
+        JSONObject payload = semesterData();
+        payload.remove("timestamp");
+        assertEquals(8, WidgetScheduleData.fromJson(payload).days.size());
+        payload.put("lastUpdateTime", "invalid");
+        assertNull(WidgetStateResolver.normalizeForCurrentDay(
+                WidgetScheduleData.fromJson(payload), onDate("2026-11-08")));
+        assertNull(WidgetStateResolver.parseIsoDate("2026-02-30T12:00:00.000"));
+    }
+
+    @Test
+    public void timestampSupportsMicrosecondsAndUtcAcrossMidnight() throws Exception {
+        java.util.TimeZone original = java.util.TimeZone.getDefault();
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Shanghai"));
+            JSONObject payload = semesterData().put("timestamp", "2026-11-08T16:00:00.123456Z")
+                    .put("currentWeek", 2);
+            WidgetScheduleData data = WidgetScheduleData.fromJson(payload);
+            assertTrue(data.days.containsKey("2026-11-09"));
+            assertFalse(data.days.containsKey("2026-11-08"));
+            assertEquals(2, data.days.get("2026-11-09").week);
+            Calendar date = Calendar.getInstance();
+            date.setTime(WidgetStateResolver.parseIsoDate("2026-11-08T16:00:00.123456Z"));
+            assertEquals(0, date.get(Calendar.HOUR_OF_DAY));
+            assertEquals(123, date.get(Calendar.MILLISECOND));
+        } finally {
+            java.util.TimeZone.setDefault(original);
+        }
+    }
+
+    @Test
+    public void snapshotsFollowCalendarDatesAcrossDaylightSaving() throws Exception {
+        java.util.TimeZone original = java.util.TimeZone.getDefault();
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/New_York"));
+            JSONObject payload = semesterData().put("timestamp", "2026-10-31T18:00:00.000")
+                    .put("currentWeek", 1);
+            WidgetScheduleData data = WidgetScheduleData.fromJson(payload);
+            assertEquals(8, data.days.size());
+            assertTrue(data.days.containsKey("2026-11-07"));
+            assertEquals(2, data.days.get("2026-11-02").week);
+        } finally {
+            java.util.TimeZone.setDefault(original);
+        }
+    }
+
     @Test
     public void coursesAreFilteredByWeek() throws Exception {
         JSONObject course = buildCourse("c1", "选修课", 1, 2, 1);

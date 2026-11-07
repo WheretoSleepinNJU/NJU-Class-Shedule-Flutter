@@ -117,7 +117,8 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
             case Intent.ACTION_TIMEZONE_CHANGED:
             case Intent.ACTION_DATE_CHANGED:
             case Intent.ACTION_BOOT_COMPLETED:
-                // 系统时间 / 时区 / 日期变化都会影响状态判定，需要整体重绘
+            case Intent.ACTION_MY_PACKAGE_REPLACED:
+                // 日期变化、重启和升级后，重绘并恢复下一次刷新任务
                 refreshAllWidgets(context);
                 break;
 

@@ -12,6 +12,7 @@
     <uses-permission android:name="android.permission.READ_PHONE_STATE"/>
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <queries>
         <!-- If your app opens https URLs -->
         <intent>
@@ -81,6 +82,8 @@
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                 <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="com.lilystudio.wheretosleepinnju.widget.ACTION_REFRESH" />
                 <action android:name="com.lilystudio.wheretosleepinnju.widget.ACTION_SCHEDULED_UPDATE" />
                 <action android:name="com.lilystudio.wheretosleepinnju.widget.ACTION_COURSE_ARRIVED" />

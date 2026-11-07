@@ -3,11 +3,15 @@ package com.lilystudio.wheretosleepinnju.widget;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Collections;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -41,6 +45,18 @@ public class WidgetScheduleData {
     public final String lastUpdateTime;
     public final Integer approachingMinutes;
     public final Integer tomorrowPreviewHour;
+    /** 固定在同步日期起的八天快照，原生刷新不会延长缓存期限。 */
+    public final Map<String, DaySnapshot> days;
+
+    public static class DaySnapshot {
+        public final int week;
+        public final List<WidgetCourse> courses;
+
+        DaySnapshot(int week, List<WidgetCourse> courses) {
+            this.week = week;
+            this.courses = courses;
+        }
+    }
 
     public WidgetScheduleData(String version,
                               String timestamp,
@@ -61,6 +77,22 @@ public class WidgetScheduleData {
                               String lastUpdateTime,
                               Integer approachingMinutes,
                               Integer tomorrowPreviewHour) {
+        this(version, timestamp, schoolId, schoolName, timeTemplate, currentWeek,
+                currentWeekDay, semesterName, todayCourses, tomorrowCourses, weekSchedule,
+                weekCourseCount, hasCoursesToday, hasCoursesTomorrow, dataSource, totalCourses,
+                lastUpdateTime, approachingMinutes, tomorrowPreviewHour,
+                buildDays(timestamp, lastUpdateTime, currentWeek, weekSchedule,
+                        todayCourses, tomorrowCourses, null));
+    }
+
+    private WidgetScheduleData(String version, String timestamp, String schoolId,
+                               String schoolName, SchoolTimeTemplate timeTemplate,
+                               int currentWeek, int currentWeekDay, String semesterName,
+                               List<WidgetCourse> todayCourses, List<WidgetCourse> tomorrowCourses,
+                               Map<Integer, List<WidgetCourse>> weekSchedule, int weekCourseCount,
+                               boolean hasCoursesToday, boolean hasCoursesTomorrow, String dataSource,
+                               int totalCourses, String lastUpdateTime, Integer approachingMinutes,
+                               Integer tomorrowPreviewHour, Map<String, DaySnapshot> days) {
         this.version = version;
         this.timestamp = timestamp;
         this.schoolId = schoolId;
@@ -81,6 +113,7 @@ public class WidgetScheduleData {
         this.lastUpdateTime = lastUpdateTime;
         this.approachingMinutes = approachingMinutes;
         this.tomorrowPreviewHour = tomorrowPreviewHour;
+        this.days = days;
     }
 
     public static WidgetScheduleData fromJson(JSONObject json) {
@@ -134,8 +167,62 @@ public class WidgetScheduleData {
                 json.optInt("totalCourses", 0),
                 JsonUtils.optString(json, "lastUpdateTime", null),
                 JsonUtils.optInteger(json, "approachingMinutes"),
-                JsonUtils.optInteger(json, "tomorrowPreviewHour")
+                JsonUtils.optInteger(json, "tomorrowPreviewHour"),
+                buildDays(JsonUtils.optString(json, "timestamp", null),
+                        JsonUtils.optString(json, "lastUpdateTime", null),
+                        json.optInt("currentWeek", 1), weekSchedule, todayCourses,
+                        tomorrowCourses, json.optJSONArray("semesterCourses"))
         );
+    }
+
+    private static Map<String, DaySnapshot> buildDays(String timestamp, String lastUpdateTime,
+                                                      int currentWeek,
+                                                      Map<Integer, List<WidgetCourse>> weekSchedule,
+                                                      List<WidgetCourse> todayCourses,
+                                                      List<WidgetCourse> tomorrowCourses,
+                                                      JSONArray semesterJson) {
+        Map<String, DaySnapshot> days = new HashMap<>();
+        Date sourceDate = WidgetStateResolver.parseIsoDate(timestamp);
+        if (sourceDate == null) sourceDate = WidgetStateResolver.parseIsoDate(lastUpdateTime);
+        if (sourceDate == null) return days;
+
+        List<WidgetCourse> semester = semesterJson == null ? null
+                : WidgetCourse.listFromJson(semesterJson);
+        Calendar day = Calendar.getInstance();
+        day.setTime(sourceDate);
+        int sourceWeekDay = WidgetStateResolver.isoWeekDay(sourceDate);
+        for (int offset = 0; offset < 8; offset++) {
+            int weekDay = WidgetStateResolver.isoWeekDay(day.getTime());
+            int week = currentWeek + (sourceWeekDay - 1 + offset) / 7;
+            List<WidgetCourse> courses = new ArrayList<>();
+            if (semester != null) {
+                for (WidgetCourse course : semester) {
+                    // 与 Flutter 的筛选一致：空周次列表表示没有排课。
+                    if (course.weekDay == weekDay && course.weeks.contains(week)) {
+                        courses.add(course);
+                    }
+                }
+            } else if (offset == 0) {
+                if (todayCourses != null) courses.addAll(todayCourses);
+            } else if (offset == 1) {
+                if (tomorrowCourses != null) courses.addAll(tomorrowCourses);
+            } else if (week == currentWeek && weekSchedule != null
+                    && weekSchedule.containsKey(weekDay)) {
+                courses.addAll(weekSchedule.get(weekDay));
+            } else {
+                // 旧版只有当周数据，无法据此推断下一周的空课日。
+                day.add(Calendar.DAY_OF_MONTH, 1);
+                continue;
+            }
+            WidgetStateResolver.sortByStartPeriod(courses);
+            days.put(dateKey(day.getTime()), new DaySnapshot(week, courses));
+            day.add(Calendar.DAY_OF_MONTH, 1);
+        }
+        return days;
+    }
+
+    static String dateKey(Date date) {
+        return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(date);
     }
 
     public int resolveApproachingMinutes() {
@@ -181,7 +268,8 @@ public class WidgetScheduleData {
                 totalCourses,
                 lastUpdateTime,
                 approachingMinutes,
-                tomorrowPreviewHour
+                tomorrowPreviewHour,
+                days
         );
     }
 }

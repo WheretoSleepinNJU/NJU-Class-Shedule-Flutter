@@ -18,8 +18,8 @@ import java.util.List;
  *
  * iOS 端在 {@code getTimeline} 里一次性生成未来若干个状态转换时间点，交由系统按时切换。
  * Android 没有 Timeline 机制，这里改为：每次刷新时算出"下一个会导致状态变化的时刻"
- * （课程开始 / 结束 / 即将上课 / 明日预览 / 次日零点），用 AlarmManager 精确唤醒一次，
- * 唤醒后重绘并再次排下一个闹钟，效果等价且不浪费电量。
+ * （课程开始 / 结束 / 即将上课 / 明日预览 / 次日零点），用 AlarmManager 登记一次，
+ * 收到广播后重绘并再次排下一个闹钟。RTC 不唤醒设备，实际执行受系统省电调度影响。
  */
 public class WidgetUpdateScheduler {
 
@@ -50,8 +50,8 @@ public class WidgetUpdateScheduler {
         long triggerAt = nextTime.getTime();
 
         try {
-            // 优先精确唤醒，保证"上课中"这类状态准点切换；
-            // Android 12+ 未授予精确闹钟权限时自动退回非精确唤醒，不影响功能，只是可能有几分钟延迟。
+            // 有权限时登记精确闹钟，否则使用非精确调度。
+            // 系统休眠和厂商后台限制仍可能延后执行。
             if (canScheduleExactAlarms(alarmManager)) {
                 alarmManager.setExactAndAllowWhileIdle(
                         AlarmManager.RTC, triggerAt, pendingIntent);
@@ -108,6 +108,9 @@ public class WidgetUpdateScheduler {
         }
 
         WidgetScheduleData normalized = WidgetStateResolver.normalizeForCurrentDay(data, now);
+        if (normalized == null) {
+            return earlier(new Date(now.getTime() + FALLBACK_INTERVAL_MS), midnight);
+        }
         List<Date> transitions = new ArrayList<>();
 
         SchoolTimeTemplate template = normalized.timeTemplate;

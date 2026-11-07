@@ -3,9 +3,8 @@ package com.lilystudio.wheretosleepinnju.widget;
 import android.content.Context;
 import android.util.Log;
 
-import java.text.ParseException;
+import java.text.ParsePosition;
 import java.text.SimpleDateFormat;
-import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.Comparator;
@@ -95,6 +94,9 @@ public class WidgetStateResolver {
         }
 
         WidgetScheduleData data = normalizeForCurrentDay(raw, now);
+        if (data == null) {
+            return new WidgetState(null, DisplayState.ERROR, null, null, "请打开课表同步", now);
+        }
 
         WidgetCourse arrivedCourse = resolveArrivedCourse(context, data, now);
 
@@ -310,64 +312,18 @@ public class WidgetStateResolver {
     // 跨天归一化（对标 iOS normalizedWidgetDataForCurrentDay）
     // ------------------------------------------------------------------
 
-    /**
-     * App 长时间未打开时，落盘数据里的 todayCourses 可能仍是若干天前的。
-     * 这里按当前真实日期重新推算今日 / 明日课程，避免小组件展示过期课表。
-     */
+    /** 按日期读取同步时生成的快照，超出窗口返回 null，提示重新同步。 */
     static WidgetScheduleData normalizeForCurrentDay(WidgetScheduleData data, Date now) {
-        int currentWeekDay = isoWeekDay(now);
+        WidgetScheduleData.DaySnapshot today = data.days.get(WidgetScheduleData.dateKey(now));
+        if (today == null) return null;
 
-        Date dataDate = parseIsoDate(data.lastUpdateTime);
-        int elapsedDays = 0;
-        if (dataDate != null) {
-            elapsedDays = Math.max(0, daysBetween(startOfDay(dataDate), startOfDay(now)));
-        }
-
-        // 星期未变且不足一周，说明数据仍然新鲜
-        if (data.currentWeekDay == currentWeekDay && elapsedDays < 7) {
-            return data;
-        }
-
-        int dayShift = elapsedDays > 0
-                ? elapsedDays
-                : ((currentWeekDay - data.currentWeekDay + 7) % 7);
-
-        int effectiveWeek = data.currentWeek + ((data.currentWeekDay - 1 + dayShift) / 7);
-        int tomorrowWeekDay = currentWeekDay == 7 ? 1 : currentWeekDay + 1;
-        int tomorrowWeek = currentWeekDay == 7 ? effectiveWeek + 1 : effectiveWeek;
-
-        List<WidgetCourse> todayCourses =
-                resolveCourses(data, currentWeekDay, effectiveWeek, dayShift);
-        List<WidgetCourse> tomorrowCourses =
-                resolveCourses(data, tomorrowWeekDay, tomorrowWeek, dayShift + 1);
-
-        Log.i(TAG, "normalizeForCurrentDay: " + data.currentWeek + "-" + data.currentWeekDay
-                + " -> " + effectiveWeek + "-" + currentWeekDay
-                + " (shift=" + dayShift + ")");
-
-        return data.copyWithDay(effectiveWeek, currentWeekDay, todayCourses, tomorrowCourses);
-    }
-
-    private static List<WidgetCourse> resolveCourses(WidgetScheduleData data,
-                                                     int targetWeekDay,
-                                                     int targetWeek,
-                                                     int dayShiftFromSource) {
-        List<WidgetCourse> candidates;
-        if (dayShiftFromSource == 1) {
-            // 只过了一天时，源数据的 tomorrowCourses 就是最准确的快照
-            candidates = data.tomorrowCourses;
-        } else {
-            candidates = data.coursesForWeekDay(targetWeekDay);
-        }
-
-        List<WidgetCourse> result = new ArrayList<>();
-        for (WidgetCourse course : candidates) {
-            if (course.isActiveInWeek(targetWeek)) {
-                result.add(course);
-            }
-        }
-        sortByStartPeriod(result);
-        return result;
+        Calendar nextDay = Calendar.getInstance();
+        nextDay.setTime(now);
+        nextDay.add(Calendar.DAY_OF_MONTH, 1);
+        WidgetScheduleData.DaySnapshot tomorrow =
+                data.days.get(WidgetScheduleData.dateKey(nextDay.getTime()));
+        return data.copyWithDay(today.week, isoWeekDay(now), today.courses,
+                tomorrow == null ? Collections.<WidgetCourse>emptyList() : tomorrow.courses);
     }
 
     public static void sortByStartPeriod(List<WidgetCourse> courses) {
@@ -452,43 +408,26 @@ public class WidgetStateResolver {
         return startOfDay(a).getTime() == startOfDay(b).getTime();
     }
 
-    /**
-     * 两个"日初"之间相差的天数。
-     * 用毫秒差再按天取整会在夏令时切换日出错，这里逐日推进以保证准确。
-     */
-    static int daysBetween(Date from, Date to) {
-        if (!to.after(from)) {
-            return 0;
-        }
-        Calendar cursor = Calendar.getInstance();
-        cursor.setTime(from);
-        int days = 0;
-        while (cursor.getTime().before(to) && days < 3660) {
-            cursor.add(Calendar.DAY_OF_MONTH, 1);
-            days++;
-        }
-        return days;
-    }
-
     /** 解析 Dart {@code DateTime.toIso8601String()} 产出的时间串。 */
     static Date parseIsoDate(String value) {
         if (value == null || value.isEmpty()) {
             return null;
         }
+        // Dart 可输出六位小数，SimpleDateFormat 的 S 是毫秒，需要截为三位。
+        String normalized = value.replaceFirst("(\\.\\d{3})\\d+", "$1");
         String[] patterns = {
-                "yyyy-MM-dd'T'HH:mm:ss.SSSSSS",
+                "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+                "yyyy-MM-dd'T'HH:mm:ssXXX",
                 "yyyy-MM-dd'T'HH:mm:ss.SSS",
                 "yyyy-MM-dd'T'HH:mm:ss",
         };
-        String normalized = value.endsWith("Z")
-                ? value.substring(0, value.length() - 1)
-                : value;
         for (String pattern : patterns) {
-            try {
-                SimpleDateFormat format = new SimpleDateFormat(pattern, Locale.US);
-                return format.parse(normalized);
-            } catch (ParseException ignored) {
-                // 尝试下一种格式
+            SimpleDateFormat format = new SimpleDateFormat(pattern, Locale.US);
+            format.setLenient(false);
+            ParsePosition position = new ParsePosition(0);
+            Date parsed = format.parse(normalized, position);
+            if (parsed != null && position.getIndex() == normalized.length()) {
+                return parsed;
             }
         }
         Log.w(TAG, "parseIsoDate: unrecognized format: " + value);
