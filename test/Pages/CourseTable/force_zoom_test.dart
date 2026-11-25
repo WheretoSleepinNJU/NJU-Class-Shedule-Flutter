@@ -201,7 +201,13 @@ void main() {
           closeTo(0, .01),
           reason: scenario.name,
         );
-        final bottom = scenario.size.height - scenario.padding.bottom;
+        // The viewport extends beneath the tabs. In fit mode the final
+        // period and its course must both clear the visible navigation bar.
+        expect(
+          tester.getRect(scroll).bottom,
+          closeTo(scenario.size.height, .01),
+        );
+        final bottom = tester.getRect(find.byType(NavigationBar)).top;
         expect(
           tester.getRect(labels).bottom,
           closeTo(bottom, .01),
