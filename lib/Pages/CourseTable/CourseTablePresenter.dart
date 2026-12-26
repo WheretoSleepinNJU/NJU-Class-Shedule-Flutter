@@ -113,12 +113,16 @@ class CourseTablePresenter {
   }
 
   Future<bool> showAfterImport(BuildContext context) async {
-    if (!await _shouldShowDonate()) {
-      return true;
-    }
     Dio dio = Dio();
     String url = Url.UPDATE_ROOT + '/complete.json';
     Response response = await dio.get(url);
+    // Correcting the week is not part of the post-import dialog: it must run
+    // regardless of whether the welcome/donation dialog is enabled for this
+    // build (iOS hides it from App Store review versions).
+    await _fixSemesterWeek(context, response);
+    if (!await _shouldShowDonate()) {
+      return true;
+    }
     String welcomeTitle = '';
     String welcomeContent = '';
     int delaySeconds = Config.DONATE_DIALOG_DELAY_SECONDS;
@@ -126,6 +130,19 @@ class CourseTablePresenter {
       welcomeTitle = response.data['title'];
       welcomeContent = response.data['content_html'];
       delaySeconds = response.data['delay'];
+    } else {
+      welcomeTitle = S.of(context).welcome_title;
+      welcomeContent = S.of(context).welcome_content_html;
+    }
+    Timer(Duration(seconds: delaySeconds), () {
+      showDonateDialog(context, welcomeTitle, welcomeContent);
+    });
+    return true;
+  }
+
+  Future<void> _fixSemesterWeek(
+      BuildContext context, Response response) async {
+    if (response.statusCode == HttpStatus.ok) {
       String semesterStartMonday = response.data['semester_start_monday'];
       int index = await ScopedModel.of<MainStateModel>(context).getClassTable();
       CourseTableProvider courseTableProvider = CourseTableProvider();
@@ -138,14 +155,7 @@ class CourseTablePresenter {
       if (!isSameWeek) {
         await changeWeek(context, semesterStartMonday);
       }
-    } else {
-      welcomeTitle = S.of(context).welcome_title;
-      welcomeContent = S.of(context).welcome_content_html;
     }
-    Timer(Duration(seconds: delaySeconds), () {
-      showDonateDialog(context, welcomeTitle, welcomeContent);
-    });
-    return true;
   }
 
   Future<bool> _shouldShowDonate() async {
