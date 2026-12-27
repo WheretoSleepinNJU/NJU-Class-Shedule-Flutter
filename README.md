@@ -109,3 +109,9 @@ GitHub Actions 已提供 Android / iOS / HarmonyOS 三端构建，支持无签�
 Apple 芯片 Mac 的 iOS 验证使用指定模拟器的 ARM64 构建。当前 OHOS SDK 的 macOS Release `gen_snapshot` 仍仅提供 x86_64，需通过 Rosetta 运行。若本机尚未安装，可按[苹果官方说明](https://support.apple.com/zh-cn/102527)执行 `softwareupdate --install-rosetta` 并接受许可，再运行 `.fvm/flutter_sdk/bin/flutter build hap --release`。Rosetta 用于 Mac 上的构建工具，输出的鸿蒙应用仍为 ARM64。
 
 鸿蒙入口通过引擎参数 `--no-enable-merged-platform-ui-thread` 保留独立 UI 线程，避免 Flutter 3.35 Release 在平台线程挂载页面时栈溢出、停留白屏。该设置放在项目的 `EntryAbility.getFlutterShellArgs()` 中。
+
+## 许可协议 / License
+
+[![License: Apache 2.0-NC](https://img.shields.io/badge/License-Apache_2.0--NC-red.svg)](./LICENSE)
+
+本项目由 idealclover 创作的原创部分采用 [Apache 2.0-NC](./LICENSE)（`LicenseRef-Apache-2.0-NC`，源码可用许可，不属于 OSI 认可的开源协议）。其他贡献者此前按 Apache-2.0 提交的内容以及已发布的旧版本仍适用原 Apache-2.0 许可；`third_party/` 下的第三方组件与其他外部素材沿用各自原始条款。详见 [第三方与原有许可声明](./THIRD-PARTY-NOTICES.md)。
