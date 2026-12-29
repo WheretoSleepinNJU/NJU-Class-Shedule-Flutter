@@ -177,7 +177,7 @@ class _ShareViewState extends State<ShareView> {
     }
 
     final CourseProvider courseProvider = CourseProvider();
-    await ScopedModel.of<MainStateModel>(context).changeclassTable(index);
+    final model = ScopedModel.of<MainStateModel>(context);
 
     try {
       for (final coursePayload in courses) {
@@ -193,6 +193,7 @@ class _ShareViewState extends State<ShareView> {
       return;
     }
 
+    await model.changeclassTable(index);
     Toast.showToast(S.of(context).import_success_toast, context);
     Analytics.onEvent("qr_import", {"action": "success"});
     Navigator.of(context).pop();

@@ -120,7 +120,7 @@ Android 的 `requestCode` 必须由逻辑 ID **稳定**派生（同一逻辑 ID 
 // configure 入参
 {
   "ios": { "widgetExtensionRegistered": false },
-  "android": { "showAsSystemNextAlarm": true },
+  "android": { "showAsSystemNextAlarm": true, "requireExact": true },
   "ohos": { "ringDurationSeconds": 0, "customRingUri": null }
 }
 ```
@@ -227,7 +227,7 @@ sync(desired):
 - **不伪造存在。** 平台没排上 → store 里也不能留记录。
 - **不美化结果。** 未变化项必须如实回报 `StoredAlarm` 里的 `lastOutcome` / `lastReason` / `lastScheduledAt` / `lastConstraints`——**不得**把 `degraded` 升级成 `scheduled`。
 - **被容量裁剪掉的项如果此前已排程，必须取消**，并记入 `cancelled`；取消失败记入 `cancelFailed`。
-- 过去时刻 / 空 ID 的请求 → `notScheduled(inThePast | invalidRequest)`，不调用平台。
+- 过去时刻 / 空 ID 的请求 → `notScheduled(inThePast | invalidRequest)`，不提交新排程。同 ID 的旧排程会被取消。
 - 幂等判断只依赖 `AlarmStore` 本身：任何只实现 `AlarmStore` 的自定义 store 都必须拿到完整幂等，不允许通过"可选附加接口"实现。
 
 `coverage()` = 只读版本：只做 `capabilities()` + `scheduled()`（或 store 重建）+ 汇总，不改动任何状态。
@@ -273,7 +273,8 @@ sync(desired):
 | 平台情况 | outcome | reason |
 | --- | --- | --- |
 | 排程成功、语义完整 | `scheduled` | — |
-| Android 无精确权限（**未授予或被撤销都算**，`canScheduleExactAlarms()` 无法区分） | `degraded` | `inexactFallback` |
+| Android 开启 `requireExact` 且无精确权限 | `notScheduled` | `authorizationDenied` |
+| Android 未开启 `requireExact` 且无精确权限（**未授予或被撤销都算**，`canScheduleExactAlarms()` 无法区分） | `degraded` | `inexactFallback` |
 | iOS 15–25 走通知 | `degraded` | `notificationOnly` |
 | 自定义铃声不可用 | `degraded` | `soundFallback` |
 | iOS 未注册 Alarm `ActivityConfiguration` 且请求 snooze | `degraded` | `hostNotConfigured` |

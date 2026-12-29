@@ -116,9 +116,8 @@ class _WebViewState extends State<ImportFromXKView> {
 
     CourseParser cp = CourseParser(response);
     String courseTableName = cp.parseCourseName();
-    int rst = await cp.addCourseTable(courseTableName, context);
     try {
-      await cp.parseCourse(rst);
+      await cp.importTable(courseTableName, context);
       Analytics.onEvent(
           "class_import", {"type": "xk", "action": "success"});
       Toast.showToast(S.of(context).class_parse_toast_success, context);

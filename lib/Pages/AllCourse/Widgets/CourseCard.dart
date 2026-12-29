@@ -1,3 +1,4 @@
+import '../../../core/widget_data/utils/widget_refresh_helper.dart';
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import '../../../generated/l10n.dart';
@@ -60,6 +61,7 @@ class _CourseCardState extends State<CourseCard> {
     }
     CourseProvider courseProvider = CourseProvider();
     await courseProvider.insert(widget.course);
+    await WidgetRefreshHelper.refreshAfterCourseAdded();
     Dio dio = Dio();
     await dio.get(Url.URL_BACKEND + '/addCount',
         queryParameters: {'id': widget.course.courseId});

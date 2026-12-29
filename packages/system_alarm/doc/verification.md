@@ -4,14 +4,14 @@
 
 ## 当前状态
 
-分四层看：Dart 核心已用单测验证；iOS / Android 只验证到"能编译出产物"；OHOS 连编译都没做完；三端**平台行为全部未验证**。
+示例的 Dart 测试、原生编译和模拟器记录如下。三端均缺少真机验收，构建结果不能证明设备到点响铃。
 
 | 层 | 状态 | 说明 |
 | --- | --- | --- |
 | Dart 核心 | **已验证（单测）** | `flutter analyze` 零问题；18 项单测通过，覆盖 sync 幂等、`degraded` 保持、容量裁剪、孤儿清理、取消失败记账、坏记录迁移、`configure` 时机、事件去重、时区不移动已排程 |
-| iOS 原生 | **已编译 + 模拟器实测（通知档）** | `xcodebuild ... BUILD SUCCEEDED`（iOS 26 SDK，arm64 模拟器，`ONLY_ACTIVE_ARCH=NO`）；`ios/Classes` 零告警。iOS 18.2 模拟器上以 example 验证台走通通知档：`schedule` → `scheduled()`（`systemVerified: true`）→ 到点后 pending 清零、通知进入已投递列表。AlarmKit 档（iOS 26+）未跑 |
+| iOS 原生 | **已编译 + 模拟器实测** | `xcodebuild ... BUILD SUCCEEDED`（iOS 26 SDK，arm64 模拟器，`ONLY_ACTIVE_ARCH=NO`）；`ios/Classes` 零告警。iOS 18.2 模拟器上以 example 验证台走通通知档：`schedule` → `scheduled()`（`systemVerified: true`）→ 到点后 pending 清零、通知进入已投递列表。另在 iOS 26.4 模拟器验证了 AlarmKit，详见下文 |
 | Android 原生 | **已编译** | `flutter build apk --debug` 产出 `app-debug.apk`；`:system_alarm:compileDebugKotlin` 零告警。宿主 manifest 合并结果未核对 |
-| OHOS 原生 | **部分验证（本机环境受阻）** | 本机 DevEco 6.0.0 自带 HarmonyOS SDK **API 20**：`ohpm` 依赖解析通过，`SystemAlarmPlugin.ets` 只剩 1 条 `subscribeReminderState` 未声明（该 API 自 API 23 声明），其余 0 错误；引擎 `@ohos/flutter_ohos` 自身报 20 条 API 26 缺失错误，HAP 未产出。CI 按 `tool/ci/install_ohos_sdk.sh` 使用 API 26 |
+| OHOS 原生 | **已编译** | API 26.0.1.130 下示例和南哪主应用均生成未签名 Debug HAP。未验证签名、AGC 权益或发布提醒。 |
 | 平台行为 | **未验证** | 当前环境**无 iOS 设备、无 adb 设备、OHOS 无签名 profile**，下表所有组合状态均为未验证 |
 
 单测通过**不代表**闹钟会响：单测验证的是 Dart 层的 diff / 对账 / 状态语义，平台排程与响铃完全没被验证过。
@@ -41,8 +41,7 @@
 
 ### OHOS
 
-- `ohpm` 依赖解析通过；HAR / HAP 编译受本机 SDK 版本限制（见下节），真机未验证
-- `subscribeReminderState` 自 API 23 才声明，本机 API 20 SDK 无法编译该调用；`stopped` / `snoozed` 的 bestEffort 事件路径未编译验证
+- 本机使用 API 26 构建，旧系统上的订阅能力和 stopped / snoozed 事件仍需真机验证。
 - 公共事件实际送达、目标系统上的授权限制、Ability 生命周期回调行为
 - 自定义铃声 URI（`resource://RAWFILE/...`）与实际发声行为；静音模式下的表现
 - AGC 代理提醒审批结果；真实配额是 30 还是 64
@@ -60,6 +59,8 @@
 
 ### iOS（通过）
 
+南哪主应用使用下列方式指定 arm64，目标设为 `generic/platform=iOS Simulator`，关闭代码签名后构建通过。已核对产物中的 `NSAlarmKitUsageDescription`。下文的模拟器交互记录来自独立示例。
+
 ```bash
 xcodebuild -workspace Runner.xcworkspace -scheme Runner -configuration Debug \
   -sdk iphonesimulator -destination 'id=<booted-simulator>' \
@@ -67,7 +68,7 @@ xcodebuild -workspace Runner.xcworkspace -scheme Runner -configuration Debug \
 ```
 
 - 结果：`** BUILD SUCCEEDED **`；`ios/Classes` 下 0 warning、0 error。
-- 不要用 `flutter build ios --simulator` 代替：Xcode 27 下 `debug_unpack_ios` 会因 lipo 期望 `arm64 x86_64` 而失败，绕过方式见仓库 `doc/ios-simulator.md`。
+- 不要用 `flutter build ios --simulator` 代替：Xcode 27 下 `debug_unpack_ios` 会因 lipo 期望 `arm64 x86_64` 而失败，请使用上面的单架构命令。
 - 已知告警已在提交前修掉（`@Sendable` 捕获、已废弃的 `.timeSensitive` 授权选项、多余的 `await`）。
 
 ### Android（通过）
@@ -81,19 +82,18 @@ flutter build apk --debug          # ANDROID_HOME=~/Library/Android/sdk, JAVA_HO
 - 使用 SDK 36 + NDK 27.0.12077973。
 - 编译阶段修掉的真实错误：块注释里的 `/*` 导致"未闭合注释"（Kotlin 块注释可嵌套）、缺 `android.os.Bundle` 导入、误用 `@SystemApi` 的 `PackageManager.getPermissionFlags`。
 
-### OHOS（未通过，环境受限）
+### OHOS（API 26 编译通过）
+
+此前本机 API 20 缺少引擎和订阅接口。换用 HarmonyOS SDK 26.0.1.130 后，示例与主应用均通过编译。加载仓库 OHOS 环境，使用仓库内固定 Flutter SDK 和与 CI 相同的本地依赖版本。若 Flutter 未识别 SDK，令临时 `HOS_SDK_HOME/26` 指向 DevEco 的 `sdk/default`。
+
+在独立检出中按 CI 清除构建配置中的本机签名引用，再执行以下命令。单独传入 `--no-codesign` 时 Hvigor 仍可能读取本机签名路径。
 
 ```bash
-flutter build hap --debug --no-codesign
+flutter pub get --enforce-lockfile
+flutter build hap --debug --target-platform ohos-arm64 --no-codesign --no-pub
 ```
 
-- 本机 DevEco Studio 6.0.0 自带 HarmonyOS SDK 为 **API 20**，而本仓库固定的 Flutter OHOS 引擎要求 **API 26**：
-  - 引擎 `@ohos/flutter_ohos` 自身报 20 条 API 26 缺失（`CompetitionStrategy`、`Window.isInFreeWindowMode`、`autoFillManager.*`），与库代码无关；
-  - `SystemAlarmPlugin.ets` 只剩 **1 条**：`subscribeReminderState` 未声明（该 API 自 **API 23** 才进入 SDK 声明），其余错误已清零。
-- `ohpm install` 依赖解析通过；卡在 ArkTS 编译，HAP 未产出。
-- CI 通过 `tool/ci/install_ohos_sdk.sh` 安装 HarmonyOS Command Line Tools 26.0.0.851（commit 固定），与本地 DevEco 自带 SDK 版本不同；该镜像只有 Linux 包，本机无法直接使用。
-- 补充：`flutter config` 需要能识别 `HOS_SDK_HOME` 下的版本目录，本机用符号链接目录把 `20 -> sdk/default` 暴露出来才走到编译阶段。
-- 解除方式：在 DevEco Studio 的 SDK Manager 中安装 HarmonyOS 7（API 26）后重跑上述命令。
+主应用 HAP 中的 `module.json` 包含 `ohos.permission.PUBLISH_AGENT_REMINDER`，生成的插件注册表包含 `SystemAlarmPlugin`。声明权限不等于获得代理提醒权益。
 
 ### iOS 模拟器行为实测（iOS 18.2 通知档）
 

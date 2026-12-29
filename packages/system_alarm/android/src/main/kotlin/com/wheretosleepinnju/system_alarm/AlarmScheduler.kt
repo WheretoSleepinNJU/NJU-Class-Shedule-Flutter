@@ -18,11 +18,12 @@ internal object AlarmScheduler {
     private const val CONFIG_PREFS = "system_alarm_native_v1"
     private const val SHOW_AS_NEXT_ALARM_KEY = "option_show_as_system_next_alarm"
 
-    fun configure(context: Context, showAsSystemNextAlarm: Boolean): Boolean = synchronized(operationLock) {
+    fun configure(context: Context, showAsSystemNextAlarm: Boolean, requireExact: Boolean): Boolean = synchronized(operationLock) {
         context.applicationContext
             .getSharedPreferences(CONFIG_PREFS, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(SHOW_AS_NEXT_ALARM_KEY, showAsSystemNextAlarm)
+            .putBoolean("requireExact", requireExact)
             .commit()
     }
 
@@ -87,9 +88,14 @@ internal object AlarmScheduler {
             }
         }
 
+        val requireExact = appContext.getSharedPreferences(CONFIG_PREFS, Context.MODE_PRIVATE)
+            .getBoolean("requireExact", false)
+        val exactInitiallyAllowed = canScheduleExactAlarms(appContext)
+        if (requireExact && !exactInitiallyAllowed) {
+            return AlarmScheduleAttempt(false, false, "authorizationDenied", false)
+        }
         val operation = pendingIntent(appContext, configuredRecord.id)
             ?: return AlarmScheduleAttempt(false, false, "PendingIntent unavailable", false)
-        val exactInitiallyAllowed = canScheduleExactAlarms(appContext)
         var exact = exactInitiallyAllowed
         var fallback = !exactInitiallyAllowed
 
@@ -100,6 +106,7 @@ internal object AlarmScheduler {
                 scheduleInexact(manager, configuredRecord.fireAtEpochMillis, operation)
             }
         } catch (security: SecurityException) {
+            if (requireExact) return AlarmScheduleAttempt(false, false, "authorizationDenied", false)
             // Permission may be revoked between canScheduleExactAlarms() and the call,
             // or an OEM may reject the API. Retry with a non-exact alarm, never claim exact.
             if (!exact) {
@@ -139,7 +146,8 @@ internal object AlarmScheduler {
             ?: return false
         val recordExisted = AlarmDataStore.record(appContext, id) != null
         val operation = pendingIntent(appContext, id, noCreate = true)
-        if (!recordExisted && operation == null) return false
+        // A fired and dismissed alarm already satisfies cancellation.
+        if (!recordExisted && operation == null) return true
         if (operation != null) {
             manager.cancel(operation)
             operation.cancel()

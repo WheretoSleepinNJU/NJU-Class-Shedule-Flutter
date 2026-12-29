@@ -29,6 +29,8 @@ PODS:
   - sqflite_darwin (0.0.4):
     - Flutter
     - FlutterMacOS
+  - system_alarm (0.1.0):
+    - Flutter
   - Toast (4.0.0)
   - UMCommon (7.5.8):
     - UMDevice
@@ -57,6 +59,7 @@ DEPENDENCIES:
   - share_extend (from `.symlinks/plugins/share_extend/ios`)
   - shared_preferences_foundation (from `.symlinks/plugins/shared_preferences_foundation/darwin`)
   - sqflite_darwin (from `.symlinks/plugins/sqflite_darwin/darwin`)
+  - system_alarm (from `.symlinks/plugins/system_alarm/ios`)
   - UMCommon (= 7.5.8)
   - UMDevice (= 3.5.0)
   - umeng_common_sdk (from `.symlinks/plugins/umeng_common_sdk/ios`)
@@ -96,6 +99,8 @@ EXTERNAL SOURCES:
     :path: ".symlinks/plugins/shared_preferences_foundation/darwin"
   sqflite_darwin:
     :path: ".symlinks/plugins/sqflite_darwin/darwin"
+  system_alarm:
+    :path: ".symlinks/plugins/system_alarm/ios"
   umeng_common_sdk:
     :path: ".symlinks/plugins/umeng_common_sdk/ios"
   url_launcher_ios:
@@ -117,6 +122,7 @@ SPEC CHECKSUMS:
   share_extend: 53938d1ac787e0d4f65ac7ada0cc2d07c948d40e
   shared_preferences_foundation: 9e1978ff2562383bd5676f64ec4e9aa8fa06a6f7
   sqflite_darwin: 20b2a3a3b70e43edae938624ce550a3cbf66a3d0
+  system_alarm: 146b48ac009675c00f17be934b79290d0e8c3f07
   Toast: 91b396c56ee72a5790816f40d3a94dd357abc196
   UMCommon: 963893dfc8307f744ea24f497972f1d896d0a59a
   UMDevice: bfb480e21a43c8a9a9479e7a8b43b1c4994149c2

@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../../alarm/morning_alarms.dart';
 import 'package:flutter/foundation.dart';
 import '../../../Utils/WidgetHelper.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -54,6 +55,7 @@ class WidgetRefreshHelper {
 
   /// 通用刷新方法
   static Future<void> _refreshWidget(String reason) async {
+    await MorningAlarms.instance.refresh();
     try {
       // 仅在具备原生小组件实现的平台执行
       if (Platform.operatingSystem == 'ohos') {

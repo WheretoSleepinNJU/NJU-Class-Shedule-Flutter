@@ -3,7 +3,7 @@
 `system_alarm` 是领域无关、完全在设备内运行且不依赖服务端的闹钟 / 提醒排程 API。
 
 > **当前状态：** Dart 核心（`SystemAlarmImpl`、`sync` 引擎、`InMemoryAlarmStore` / `SharedPreferencesAlarmStore`）与 iOS / Android / OHOS 三端原生实现均已提供，包内有单元测试覆盖 sync 语义。
-> **但三端都没有经过编译与真机验证**：本机无 iOS 设备、无 adb 设备、OHOS 无签名 profile。平台行为一律停在「未验证」档，详见 [`doc/verification.md`](doc/verification.md) 与 [`doc/limitations.md`](doc/limitations.md)。不要把下面的用法当作"已验证可用"。
+> 主应用已接入早课起床提醒。三端真机仍待验收，已有编译和模拟器记录见 [验收文档](doc/verification.md)。
 
 ## 快速开始
 

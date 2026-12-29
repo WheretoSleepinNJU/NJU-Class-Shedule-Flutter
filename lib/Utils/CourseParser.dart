@@ -115,13 +115,14 @@ class CourseParser {
     return rst;
   }
 
-  Future<int> addCourseTable(String name, BuildContext context) async {
+  Future<void> importTable(String name, BuildContext context) async {
+    final model = MainStateModel.of(context);
     CourseTableProvider courseTableProvider = CourseTableProvider();
     CourseTable courseTable =
         await courseTableProvider.insert(CourseTable(name));
     int id = courseTable.id!;
-    MainStateModel.of(context).changeclassTable(id);
-    return id;
+    await parseCourse(id);
+    await model.changeclassTable(id);
   }
 
   String getWeekSeriesString(String info) {

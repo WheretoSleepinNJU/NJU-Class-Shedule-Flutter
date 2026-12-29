@@ -134,7 +134,12 @@ class SystemAlarmPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCall
             configurationError(result, "android.showAsSystemNextAlarm", "bool", showAsSystemNextAlarm)
             return
         }
-        if (!AlarmScheduler.configure(applicationContext, showAsSystemNextAlarm)) {
+        val requireExact = androidOptions["requireExact"] ?: false
+        if (requireExact !is Boolean) {
+            configurationError(result, "android.requireExact", "bool", requireExact)
+            return
+        }
+        if (!AlarmScheduler.configure(applicationContext, showAsSystemNextAlarm, requireExact)) {
             result.error(
                 "configuration_persistence_failed",
                 "Unable to persist Android system alarm options",
@@ -344,7 +349,11 @@ class SystemAlarmPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCall
         )
         val attempt = AlarmScheduler.schedule(applicationContext, record)
         if (!attempt.scheduled) {
-            val reason = if (attempt.error == "capacityReached") "capacityReached" else "platformError"
+            val reason = when (attempt.error) {
+                "capacityReached" -> "capacityReached"
+                "authorizationDenied" -> "authorizationDenied"
+                else -> "platformError"
+            }
             AlarmEventJournal.append(applicationContext, id, "error", "confirmed", payload, attempt.error)
             return failedResult(id, reason)
         }

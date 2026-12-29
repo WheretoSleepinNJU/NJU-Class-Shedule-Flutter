@@ -1,3 +1,4 @@
+import '../../../core/alarm/morning_alarms.dart';
 import '../../../generated/l10n.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -89,6 +90,7 @@ class WeekChanger extends StatelessWidget {
       Toast.showToast(S.of(context).nowweek_not_edited_success_toast, context);
     } else {
       await WeekUtil.setNowWeek(changedWeek + 1);
+      await MorningAlarms.instance.refresh();
       Toast.showToast(S.of(context).nowweek_edited_success_toast, context);
       ScopedModel.of<MainStateModel>(context).refresh();
       Navigator.of(context).pop();

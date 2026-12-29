@@ -40,6 +40,7 @@ class MethodChannelAlarmPlatform extends AlarmPlatform {
         },
         'android': <String, Object?>{
           'showAsSystemNextAlarm': options.android.showAsSystemNextAlarm,
+          if (options.android.requireExact) 'requireExact': true,
         },
         'ohos': <String, Object?>{
           'ringDurationSeconds': options.ohos.ringDurationSeconds,

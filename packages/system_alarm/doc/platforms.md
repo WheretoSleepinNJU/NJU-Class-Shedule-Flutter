@@ -45,7 +45,7 @@
 ### 排程方式
 
 - 默认通过 `AlarmManager.setAlarmClock()` 交给系统；选项 `AndroidAlarmOptions.showAsSystemNextAlarm` 可关闭此行为，改用 `setExactAndAllowWhileIdle()`，后者受每应用 idle 间隔限流。
-- 精确闹钟访问不可用时可降级为近似触发，结果须体现为 `degraded` / `inexactFallback`。
+- 宿主设置 `AndroidAlarmOptions(requireExact: true)` 后，无精确权限时返回 `notScheduled` / `authorizationDenied`。仅在默认模式下可降级为近似触发，结果须体现为 `degraded` / `inexactFallback`。
 - 不声明 `USE_EXACT_ALARM`；由宿主声明 `SCHEDULE_EXACT_ALARM` 并引导用户到系统设置页授予访问。
 - 响铃由 App 的前台服务处理。target 35 + Android 15 下，boot receiver 只重排闹钟，不从启动广播直接启动 mediaPlayback 前台服务。
 

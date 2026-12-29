@@ -88,8 +88,8 @@
 ## D. 本仓库（宿主）特有
 
 - 目标 SDK 组合：iOS 15.0 min（本地 Xcode 27.2 / CI 26.3）；Android compileSdk 36 + **targetSdk 33** + min 24；OHOS `compatibleSdkVersion 5.0.0(12)` + `targetSdkVersion 6.0.0(20)` + CLI API 26
-- Android manifest 目前**没有** `SCHEDULE_EXACT_ALARM` / `POST_NOTIFICATIONS` / `RECEIVE_BOOT_COMPLETED` / `FOREGROUND_SERVICE*`；现有小组件的精确闹钟一直在跑非精确降级分支
-- 三端**零通知基础设施**（无 `UNUserNotificationCenter` 委托、无 `NotificationManager` channel、无 `requestEnableNotification`）
+- Android 插件清单声明精确闹钟、通知、重启和媒体前台服务权限。宿主要求精确授权，原生恢复也禁止近似排程。
+- iOS 旧版本仅提供通知。OHOS 已声明代理提醒权限，仍须确认 AGC 审批和签名 Profile。
 - iOS Time Sensitive Notifications 是**新 entitlement** → 会影响主应用 provisioning profile（签名 / 导出阶段失败）；`tool/ci/configure_signing.py` 只校验 Team 与 Bundle ID，**不会**预先发现缺失的 entitlement。Widget profile 只有在 extension target 也声明该 entitlement 时才需要更新
 - CI 强制 `pubspec.lock` / `ios/Podfile.lock` 不变（`pub get --enforce-lockfile` + 构建后 `git diff --exit-code`）；接入需提交这两个 lockfile 的变更。根 `flutter test` **不会**递归跑 `packages/system_alarm/test/`，需要显式加一步
 - 库的 `shared_preferences: ^2.3.0` 会被宿主的 `dependency_overrides`（本地 path 版本，根 lockfile 记录 **2.2.0**）覆盖 ⇒ 库代码只能依赖 2.2.0 已有的 API

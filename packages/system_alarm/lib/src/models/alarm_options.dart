@@ -1,9 +1,6 @@
 /// OHOS 侧行为选项。
 class OhosAlarmOptions {
-  const OhosAlarmOptions({
-    this.ringDurationSeconds = 0,
-    this.customRingUri,
-  });
+  const OhosAlarmOptions({this.ringDurationSeconds = 0, this.customRingUri});
 
   /// 响铃时长（秒）。官方范围 0–1800。
   ///
@@ -51,7 +48,10 @@ class IosAlarmOptions {
 
 /// Android 侧行为选项。
 class AndroidAlarmOptions {
-  const AndroidAlarmOptions({this.showAsSystemNextAlarm = true});
+  const AndroidAlarmOptions({
+    this.showAsSystemNextAlarm = true,
+    this.requireExact = false,
+  });
 
   /// 是否使用 `setAlarmClock()`（系统会把它当作"下一闹钟"，通常在状态栏显示）。
   ///
@@ -59,14 +59,18 @@ class AndroidAlarmOptions {
   /// 但受每应用 idle 间隔限流，且不显示为系统下一闹钟。
   final bool showAsSystemNextAlarm;
 
+  /// Reject missing exact access even during native boot recovery.
+  final bool requireExact;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is AndroidAlarmOptions &&
-          other.showAsSystemNextAlarm == showAsSystemNextAlarm;
+          other.showAsSystemNextAlarm == showAsSystemNextAlarm &&
+          other.requireExact == requireExact;
 
   @override
-  int get hashCode => showAsSystemNextAlarm.hashCode;
+  int get hashCode => Object.hash(showAsSystemNextAlarm, requireExact);
 }
 
 /// 传给 [SystemAlarm] 的平台行为选项。

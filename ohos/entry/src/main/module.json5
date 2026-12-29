@@ -33,6 +33,7 @@
       }
     ],
     "requestPermissions": [
+      { "name": "ohos.permission.PUBLISH_AGENT_REMINDER" },
       {
         "name": "ohos.permission.APP_TRACKING_CONSENT",
         "reason": "$string:reason_tracking",

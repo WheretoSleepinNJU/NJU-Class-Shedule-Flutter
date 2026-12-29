@@ -51,31 +51,27 @@ class SyncEngine {
     }
 
     final retainedRequests = <AlarmRequest>[];
-    final capacityPrunedIds = <String>{};
     final maxScheduled = caps.maxScheduled;
     if (maxScheduled == null || validRequests.length <= maxScheduled) {
       retainedRequests.addAll(validRequests);
     } else {
       final ordered = List<AlarmRequest>.of(validRequests)..sort(_requestOrder);
       retainedRequests.addAll(ordered.take(maxScheduled));
-      final retainedIds = retainedRequests.map((request) => request.id).toSet();
-      for (final request in validRequests) {
-        if (!retainedIds.contains(request.id)) {
-          capacityPrunedIds.add(request.id);
-          resultById[request.id] = _notScheduled(
-            request.id,
-            caps,
-            AlarmDegradeReason.capacityReached,
-          );
-        }
+      for (final request in ordered.skip(maxScheduled)) {
+        resultById[request.id] = _notScheduled(
+          request.id,
+          caps,
+          AlarmDegradeReason.capacityReached,
+        );
       }
     }
 
     // Cancel entries that no longer belong to the desired state, as well as
     // enumerable system entries whose local identity mapping was lost.
     final idsToCancel = <String, bool>{};
+    final activeIds = retainedRequests.map((request) => request.id).toSet();
     for (final id in stored.keys) {
-      if (!desiredById.containsKey(id) || capacityPrunedIds.contains(id)) {
+      if (!activeIds.contains(id)) {
         idsToCancel[id] = false;
       }
     }
@@ -124,56 +120,58 @@ class SyncEngine {
         continue;
       }
 
+      final ScheduleResult result;
       try {
-        final result = await platform.schedule(
+        result = await platform.schedule(
           request,
           platformId: oldRecord?.platformId,
         );
-        resultById[request.id] = result;
-        if (result.exists) {
-          await store.put(
-            StoredAlarm(
-              id: request.id,
-              fireAt: request.fireAt,
-              scheduler: result.scheduler,
-              ringer: result.ringer,
-              exact: result.exact,
-              platformId: result.platformId,
-              payload: request.payload,
-              storedAt: DateTime.now().toUtc(),
-              title: request.title,
-              body: request.body,
-              soundAsset: request.sound?.assetName,
-              snoozeMillis: request.snooze?.inMilliseconds,
-              fullScreen: request.fullScreen,
-              lastOutcome: result.outcome,
-              lastReason: result.reason,
-              lastScheduledAt: result.scheduledAt,
-              lastConstraints: result.constraints,
-            ),
-          );
-          effectiveSystem[request.id] = ScheduledAlarm(
-            id: request.id,
-            fireAt: result.scheduledAt ?? request.fireAt,
-            scheduler: result.scheduler,
-            ringer: result.ringer,
-            exact: result.exact,
-            systemVerified: caps.canQuery,
-            payload: request.payload,
-            platformId: result.platformId,
-          );
-        } else {
-          await store.remove(request.id);
-          effectiveSystem.remove(request.id);
-        }
-      } catch (_) {
-        await store.remove(request.id);
-        effectiveSystem.remove(request.id);
+      } on Exception {
+        // A channel failure cannot prove the previous alarm was removed.
         resultById[request.id] = _notScheduled(
           request.id,
           caps,
           AlarmDegradeReason.platformError,
         );
+        continue;
+      }
+      // Persistence failures must propagate: native scheduling already ran.
+      resultById[request.id] = result;
+      if (result.exists) {
+        await store.put(
+          StoredAlarm(
+            id: request.id,
+            fireAt: request.fireAt,
+            scheduler: result.scheduler,
+            ringer: result.ringer,
+            exact: result.exact,
+            platformId: result.platformId,
+            payload: request.payload,
+            storedAt: DateTime.now().toUtc(),
+            title: request.title,
+            body: request.body,
+            soundAsset: request.sound?.assetName,
+            snoozeMillis: request.snooze?.inMilliseconds,
+            fullScreen: request.fullScreen,
+            lastOutcome: result.outcome,
+            lastReason: result.reason,
+            lastScheduledAt: result.scheduledAt,
+            lastConstraints: result.constraints,
+          ),
+        );
+        effectiveSystem[request.id] = ScheduledAlarm(
+          id: request.id,
+          fireAt: result.scheduledAt ?? request.fireAt,
+          scheduler: result.scheduler,
+          ringer: result.ringer,
+          exact: result.exact,
+          systemVerified: caps.canQuery,
+          payload: request.payload,
+          platformId: result.platformId,
+        );
+      } else {
+        await store.remove(request.id);
+        effectiveSystem.remove(request.id);
       }
     }
 
