@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+git ls-files --error-unmatch tool/docs.py >/dev/null 2>&1 || exit 0
+exec python3 tool/docs.py hook
