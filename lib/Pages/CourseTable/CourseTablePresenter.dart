@@ -17,6 +17,7 @@ import '../../Resources/Config.dart';
 import '../../Resources/Url.dart';
 import '../../Utils/States/MainState.dart';
 import '../../Utils/ColorUtil.dart';
+import '../../core/alarm/morning_alarms.dart';
 import '../../Utils/WeekUtil.dart';
 import '../../Components/Dialog.dart';
 import '../../Components/Toast.dart';
@@ -262,6 +263,7 @@ class CourseTablePresenter {
         Navigator.of(context).pop();
       }, widgetOKAction: () async {
         await WeekUtil.initWeek(semesterStartMonday, 1);
+        await MorningAlarms.instance.refresh();
         ScopedModel.of<MainStateModel>(context).refresh();
         Toast.showToast(S.of(context).fix_week_toast_success, context);
         Navigator.of(context).pop(true);

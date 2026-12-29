@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 
+import '../../core/alarm/morning_alarms.dart';
 import '../../Resources/Constant.dart';
 import '../../Utils/WidgetHelper.dart';
 import '../../generated/l10n.dart';
@@ -290,6 +291,7 @@ class CourseTableViewState extends State<CourseTableView>
     );
     await _backgroundVisit;
     await WeekUtil.checkWeek();
+    unawaited(MorningAlarms.instance.refresh());
     if (!mounted) return;
     setState(() {});
     _scheduleDateRefresh();
@@ -311,6 +313,7 @@ class CourseTableViewState extends State<CourseTableView>
     _scrollController = ScrollController();
     _scrollController!.addListener(_onScroll);
     basicCheck();
+    unawaited(MorningAlarms.instance.refresh());
   }
 
   @override
@@ -405,9 +408,12 @@ class CourseTableViewState extends State<CourseTableView>
                     ),
                     actions: <Widget>[
                       IconButton(
-                        icon: const Icon(
-                          Icons.settings,
-                          // color: Colors.white,
+                        icon: ListenableBuilder(
+                          listenable: MorningAlarms.instance,
+                          builder: (_, _) => Badge(
+                            isLabelVisible: MorningAlarms.instance.error != null,
+                            child: const Icon(Icons.settings),
+                          ),
                         ),
                         onPressed: () async {
                           Analytics.onEvent("setting_click", {

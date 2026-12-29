@@ -1,4 +1,6 @@
 import 'dart:io';
+import '../../core/alarm/morning_alarms.dart';
+import 'MorningAlarmView.dart';
 import '../../generated/l10n.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
@@ -67,6 +69,22 @@ class _SettingsViewState extends State<SettingsView> {
           },
         ),
         //TODO: 全校课程
+        if (MorningAlarms.supported)
+          ListenableBuilder(
+            listenable: MorningAlarms.instance,
+            builder: (context, _) {
+              final alarms = MorningAlarms.instance;
+              return ListTile(
+                title: const Text('早课起床提醒'),
+                subtitle: Text(alarms.error ?? (alarms.enabled
+                    ? '已开启 · 提前 ${alarms.lead} 分钟'
+                    : '按每天第一节早课设置闹钟')),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => const MorningAlarmView())),
+              );
+            },
+          ),
         // ListTile(
         //   title: Text(S.of(context).all_course_title),
         //   subtitle: Text(S.of(context).all_course_subtitle),
