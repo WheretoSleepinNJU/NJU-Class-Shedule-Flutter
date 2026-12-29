@@ -2,9 +2,11 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:azlistview/azlistview.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:flutter/services.dart';
 import '../../Utils/Analytics.dart';
 import 'package:flutter/material.dart';
 import '../../generated/l10n.dart';
+import '../../Resources/Config.dart';
 import '../../Resources/Url.dart';
 import 'ImportFromBEView.dart';
 import 'ImportTestView.dart';
@@ -64,6 +66,14 @@ class _ImportViewState extends State<ImportView> {
 
   Future<List> _load() async {
     if (widget.loadSchools != null) return widget.loadSchools!();
+    if (Config.USE_LOCAL_IMPORT_CONFIG) {
+      final raw = await rootBundle.loadString('api/schoolList.json');
+      final local = json.decode(raw);
+      if (local is! Map || local['data'] is! List) {
+        throw const FormatException('Invalid school list');
+      }
+      return local['data'] as List;
+    }
     final response = await Dio(
       BaseOptions(
         connectTimeout: const Duration(seconds: 10),

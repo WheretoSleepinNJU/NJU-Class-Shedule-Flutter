@@ -47,11 +47,16 @@ Future<int> saveOnlineImport(
             ),
           )
           .toList();
+  // Extraction output wins over the static school config: manual semester
+  // selection and per-term timetables only exist in the extracted payload.
+  final classTimeList = data['class_time_list'] ?? config['class_time_list'];
+  final semesterStartMonday =
+      data['semester_start_monday'] ?? config['semester_start_monday'];
   final metadata = <String, dynamic>{
-    if (config['class_time_list'] != null)
-      'class_time_list': config['class_time_list'],
-    if (config['semester_start_monday'] != null)
-      'semester_start_monday': config['semester_start_monday'],
+    if (classTimeList != null) 'class_time_list': classTimeList,
+    if (semesterStartMonday != null &&
+        semesterStartMonday.toString().isNotEmpty)
+      'semester_start_monday': semesterStartMonday,
   };
   final db = await (dbHelper ?? DbHelper()).open();
   return db.transaction((txn) async {
