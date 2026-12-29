@@ -25,7 +25,7 @@
 
 ## Android
 
-- [ ] 在宿主 manifest 合并以下权限（按实际功能处理运行时授权 / 特殊访问）：
+- [x] 在宿主 manifest 合并以下权限（按实际功能处理运行时授权 / 特殊访问）：
 
   ```xml
   <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />

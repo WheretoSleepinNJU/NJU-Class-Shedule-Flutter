@@ -8,9 +8,9 @@
 
 | 层 | 状态 | 说明 |
 | --- | --- | --- |
-| Dart 核心 | **已验证（单测）** | `flutter analyze` 零问题；18 项单测通过，覆盖 sync 幂等、`degraded` 保持、容量裁剪、孤儿清理、取消失败记账、坏记录迁移、`configure` 时机、事件去重、时区不移动已排程 |
+| Dart 核心 | **已验证（单测）** | `flutter analyze` 零问题；18 项插件单测及 1 项宿主跨周规划用例通过，覆盖 sync 幂等、`degraded` 保持、容量裁剪、孤儿清理、取消失败记账、坏记录迁移、`configure` 时机、事件去重、时区不移动已排程 |
 | iOS 原生 | **已编译 + 模拟器实测** | `xcodebuild ... BUILD SUCCEEDED`（iOS 26 SDK，arm64 模拟器，`ONLY_ACTIVE_ARCH=NO`）；`ios/Classes` 零告警。iOS 18.2 模拟器上以 example 验证台走通通知档：`schedule` → `scheduled()`（`systemVerified: true`）→ 到点后 pending 清零、通知进入已投递列表。另在 iOS 26.4 模拟器验证了 AlarmKit，详见下文 |
-| Android 原生 | **已编译** | `flutter build apk --debug` 产出 `app-debug.apk`；`:system_alarm:compileDebugKotlin` 零告警。宿主 manifest 合并结果未核对 |
+| Android 原生 | **已编译** | `flutter build apk --debug` 产出 `app-debug.apk`；`:system_alarm:compileDebugKotlin` 零告警。主应用 Debug APK 已核对合并后的权限及组件 |
 | OHOS 原生 | **已编译** | API 26.0.1.130 下示例和南哪主应用均生成未签名 Debug HAP。未验证签名、AGC 权益或发布提醒。 |
 | 平台行为 | **未验证** | 当前环境**无 iOS 设备、无 adb 设备、OHOS 无签名 profile**，下表所有组合状态均为未验证 |
 
@@ -32,7 +32,7 @@
 
 ### Android
 
-- 已通过 `flutter build apk --debug` 编译；宿主 manifest 合并结果未核对
+- 主应用在 JDK 17、Gradle 8.13 下执行 `:app:assembleDebug` 成功。合并清单包含精确闹钟、通知、启动恢复、媒体播放前台服务权限，三个接收器及响铃服务和 Activity 已注册。
 - `configure` 调用、配置切换后的排程行为、配置持久化恢复
 - 开机恢复、通知被拒后的 FGS 实际行为、全屏意图与锁屏体验
 - 声音资源解析、不同 Android 版本的 MediaPlayer 回退
