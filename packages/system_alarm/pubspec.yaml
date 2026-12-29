@@ -1,0 +1,31 @@
+name: system_alarm
+description: 领域无关的设备内闹钟/提醒排程。把排程交给系统，逐条上报实际达成、降级原因与前提约束。
+version: 0.1.0
+publish_to: 'none'
+
+environment:
+  sdk: ">=3.7.0 <4.0.0"
+  flutter: ">=3.35.7"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # 仅 SharedPreferencesAlarmStore 需要；AlarmStore 是注入式的，测试用 InMemoryAlarmStore。
+  shared_preferences: ^2.3.0
+
+dev_dependencies:
+  flutter_lints: ^1.0.4
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      ios:
+        pluginClass: SystemAlarmPlugin
+      android:
+        package: com.wheretosleepinnju.system_alarm
+        pluginClass: SystemAlarmPlugin
+      ohos:
+        package: com.wheretosleepinnju.system_alarm
+        pluginClass: SystemAlarmPlugin

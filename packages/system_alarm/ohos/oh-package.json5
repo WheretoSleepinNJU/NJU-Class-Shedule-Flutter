@@ -1,0 +1,11 @@
+{
+  "name": "system_alarm",
+  "version": "0.1.0",
+  "description": "HarmonyOS backend for system_alarm.",
+  "main": "index.ets",
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@ohos/flutter_ohos": "file:./har/flutter.har"
+  }
+}

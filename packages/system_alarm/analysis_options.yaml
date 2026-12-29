@@ -1,0 +1,14 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    # vendored 上游源码快照（third_party/alarm），不是本包的依赖，也不参与本包分析。
+    - third_party/**
+  language:
+    strict-casts: true
+    strict-raw-types: true
+
+linter:
+  rules:
+    - prefer_final_locals
+    - avoid_print
