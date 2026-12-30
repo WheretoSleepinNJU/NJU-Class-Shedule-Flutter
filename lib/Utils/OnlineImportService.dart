@@ -50,9 +50,14 @@ Future<int> saveOnlineImport(
   // Extraction output wins over the static school config: manual semester
   // selection and per-term timetables only exist in the extracted payload.
   final classTimeList = data['class_time_list'] ?? config['class_time_list'];
+  final termSpecific = data.containsKey('is_current_term');
   final semesterStartMonday =
-      data['semester_start_monday'] ?? config['semester_start_monday'];
+      data['semester_start_monday'] ??
+      (termSpecific ? null : config['semester_start_monday']);
   final metadata = <String, dynamic>{
+    if (termSpecific &&
+        (data['is_current_term'] != true || semesterStartMonday == null))
+      'skip_global_week_correction': true,
     if (classTimeList != null) 'class_time_list': classTimeList,
     if (semesterStartMonday != null &&
         semesterStartMonday.toString().isNotEmpty)

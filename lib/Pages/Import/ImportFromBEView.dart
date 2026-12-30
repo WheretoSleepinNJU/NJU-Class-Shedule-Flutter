@@ -271,8 +271,9 @@ class ImportFromBEViewState extends State<ImportFromBEView> {
 
     final script = await _loadConfiguredJavaScript(manualTermScript);
     if (script.isEmpty) return [];
-    final result =
-        await _webViewController.runJavaScriptReturningResult(script);
+    final result = await _webViewController.runJavaScriptReturningResult(
+      script,
+    );
 
     final decoded = json.decode(_decodeJavaScriptStringResult(result));
     if (decoded is! List) return [];
@@ -324,9 +325,10 @@ class ImportFromBEViewState extends State<ImportFromBEView> {
                             final term = terms[index];
                             final start = term['start']?.toString();
                             final dm = term['dm']?.toString() ?? '';
-                            final subtitle = start == null || start.isEmpty
-                                ? '$dm · 开学日期未发布'
-                                : '$dm · 开学：$start';
+                            final subtitle =
+                                start == null || start.isEmpty
+                                    ? '$dm · 开学日期未发布'
+                                    : '$dm · 开学：$start';
 
                             return RadioListTile<int>(
                               dense: true,
@@ -358,7 +360,8 @@ class ImportFromBEViewState extends State<ImportFromBEView> {
                   child: const Text('取消'),
                 ),
                 TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(selectedTerm),
+                  onPressed:
+                      () => Navigator.of(dialogContext).pop(selectedTerm),
                   child: const Text('确认抓取'),
                 ),
               ],
@@ -696,7 +699,10 @@ class ImportFromBEViewState extends State<ImportFromBEView> {
                   ? 'extractJSfileAndroid'
                   : 'extractJSfileOHOS';
           final url =
-              widget.config[key] ?? widget.config['extractJSfile'] ?? '';
+              widget.config['manualExtractScript'] ??
+              widget.config[key] ??
+              widget.config['extractJSfile'] ??
+              '';
           js = await _loadConfiguredJavaScript(url);
         }
         if (!mounted) return;
@@ -722,13 +728,18 @@ class ImportFromBEViewState extends State<ImportFromBEView> {
       _completed = true;
       await state.changeclassTable(index);
       if (!widget.testMode) {
-        Analytics.onEvent('class_import', {
-          'type': 'be',
-          'action': 'success',
-        });
+        Analytics.onEvent('class_import', {'type': 'be', 'action': 'success'});
       }
       if (!mounted) return;
-      Toast.showToast(S.of(context).class_parse_toast_success, context);
+      final missingStart =
+          data.containsKey('is_current_term') &&
+          data['semester_start_monday'] == null;
+      Toast.showToast(
+        missingStart
+            ? '导入成功，无法确定开学日期，请手动核对第一周日期。'
+            : S.of(context).class_parse_toast_success,
+        context,
+      );
       Navigator.of(context).pop(true);
     } catch (e) {
       if (!widget.testMode) {
@@ -764,6 +775,11 @@ class ImportFromBEViewState extends State<ImportFromBEView> {
                 ],
               ),
         );
+        return;
+      }
+      if (widget.config['manualExtractScript'] != null) {
+        _manualImportPromptShown = false;
+        Toast.showToast('课表读取失败，请检查学期和网络后重试。', context);
         return;
       }
       var result = await controller.runJavaScriptReturningResult(

@@ -146,8 +146,8 @@ class CourseTablePresenter {
       String semesterStartMonday = response.data['semester_start_monday'];
       int index = await ScopedModel.of<MainStateModel>(context).getClassTable();
       CourseTableProvider courseTableProvider = CourseTableProvider();
-      String tmpSemesterStartMonday =
-          await courseTableProvider.getSemesterStartMonday(index);
+      final tmpSemesterStartMonday = await courseTableProvider.getWeekAnchor(index);
+      if (tmpSemesterStartMonday == null) return;
       if (tmpSemesterStartMonday != "") {
         semesterStartMonday = tmpSemesterStartMonday;
       }

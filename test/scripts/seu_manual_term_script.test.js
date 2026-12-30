@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 const scriptPath = path.join(__dirname, '../../api/tools/seubksjw_terms.js');
 const script = fs.readFileSync(scriptPath, 'utf8');
-const courseParserPath = path.join(__dirname, '../../api/tools/seubksjw.js');
+const courseParserPath = path.join(__dirname, '../../api/tools/seubksjw_manual.js');
 const courseParser = fs.readFileSync(courseParserPath, 'utf8');
 
 test('returns the common manual-term contract with selected semester dates', () => {
@@ -133,4 +133,59 @@ test('uses the selected manual term when requesting the course schedule', () => 
   assert.equal(courseTable.courses.length, 1);
   assert.equal(courseTable.courses[0].name, '数据库原理');
   assert.equal(courseTable.courses[0].time_count, 2);
+});
+
+function runPage(schedule, active = '2026-2027-1', label = '历史学期') {
+  const calls = [];
+  const encoded = vm.runInNewContext(courseParser, {
+    window: {},
+    document: {querySelector: () => ({textContent: label, getAttribute: () => ''})},
+    BH_UTILS: {doSyncAjax(url, params) {
+      const key = url.split('/').pop().split('.')[0];
+      calls.push({key, params});
+      if (key === 'cxxszhxqkb') {
+        if (schedule instanceof Error) throw schedule;
+        return schedule;
+      }
+      const rows = {
+        xnxqcx: [{DM: '2024-2025-2', MC: '历史学期'}],
+        dqxnxq: [{DM: active, MC: '本学期'}],
+      }[key] || [];
+      return {datas: {[key]: {rows}}};
+    }},
+  });
+  return {result: JSON.parse(decodeURIComponent(encoded)), calls};
+}
+
+const empty = {datas: {cxxszhxqkb: {rows: []}}};
+
+test('name-only selection preserves DM and accepts a confirmed empty schedule', () => {
+  const {result, calls} = runPage(empty);
+  assert.equal(calls.find(c => c.key === 'cxxszhxqkb').params.XNXQDM, '2024-2025-2');
+  assert.equal(result.is_current_term, false);
+  assert.deepEqual(result.courses, []);
+  assert.equal(result.semester_start_monday, undefined);
+  assert.equal(calls.filter(c => c.key === 'dqzc').length, 0);
+});
+
+test('current term without calendar makes at most one week request', () => {
+  const {result, calls} = runPage(empty, '2024-2025-2');
+  assert.equal(result.is_current_term, true);
+  assert.equal(result.semester_start_monday, undefined);
+  assert.equal(calls.filter(c => c.key === 'dqzc').length, 1);
+});
+
+test('failed requests, malformed rows and unknown terms cannot create tables', () => {
+  for (const data of [new Error('offline'), {}, {...empty, success: false}, {datas: {cxxszhxqkb: {rows: [{}]}}}]) {
+    assert.deepEqual(runPage(data).result, {error: 'schedule_unavailable'});
+  }
+  assert.equal(runPage(empty, undefined, '未知学期').result.error, 'schedule_unavailable');
+});
+
+test('legacy platforms keep the original automatic parser', () => {
+  const config = require('../../api/schoolList.json').data.find(s => s.manualExtractScript);
+  assert.equal(path.basename(config.manualExtractScript), 'seubksjw_manual.js');
+  for (const platform of ['Android', 'iOS', 'OHOS']) {
+    assert.equal(path.basename(config['extractJSfile' + platform]), 'seubksjw.js');
+  }
 });
