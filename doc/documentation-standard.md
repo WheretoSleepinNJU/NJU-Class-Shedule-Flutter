@@ -1,12 +1,40 @@
 # 文档维护
 
-新增主题、追踪代码影响或排查提交时的索引变化。
+判断贡献范围、安装提交钩子、维护主题或排查索引变化。
 
 <!-- topic {"group":"维护","applies_to":["AGENTS.md","doc",".githooks","tool/docs.py","tool/test_docs.py","tool/build_doc_index.sh","tool/install_git_hooks.sh"]} -->
 
-## 查找与复核
+## 贡献范围
 
-在仓库根目录使用 Git 和 Python 3，无需安装额外包。首次运行 `tool/install_git_hooks.sh`。这会把本仓库的 hooksPath 设为 `.githooks`，已有自定义钩子时请先检查配置。
+按本次变更的实际影响划分，同一位贡献者的不同 PR 可以属于不同类别。
+
+### 核心开发
+
+凡是改变客户端或原生平台行为、共享接口、全局配置、构建依赖、测试、开发工具或项目规范与设计决策的改动，都属于核心开发。涉及共享脚本或配置结构的修改也在此范围内。核心开发必须启用本地提交钩子，混合变更按核心开发处理。
+
+例如，修改某校的登录地址或课程表选择器属于外围贡献。即使只为一所学校服务，只要需要调整客户端导入流程、改变课程字段含义或修改全局配置 `api/importVisibility.json`，就属于核心开发。
+
+### 外围贡献
+
+仅沿用现有接口增改 `api/schoolList.json` 中的学校条目、调整 `api/tools/` 下的学校专用脚本，或修正文档中的错字、排版和失效链接时，可免装钩子。修改 `doc/` 仍须遵守文档规范。
+
+## 安装提交钩子
+
+每次开始核心开发前，在仓库根目录运行 `tool/install_git_hooks.sh`。脚本检查仓库钩子是否可执行，已启用时直接返回，否则在无冲突时将本仓库的 `core.hooksPath` 设为 `.githooks`。提交检查需要 Python 3。
+
+### 已有钩子时如何接入
+
+自定义接入由开发者或 Agent 核对。若现有流程已执行文档检查并传递失败状态，可直接继续开发，无需重复接入。
+
+如果已有自定义路径（包括全局配置）或默认目录下已有可执行钩子，脚本会退出并保留原配置。用 `git config --show-origin --get core.hooksPath` 查看配置来源，未配置时用 `git rev-parse --git-path hooks` 查看默认目录。保留原有钩子，在现有流程中增加一步，从本仓库根目录执行以下命令，并让失败状态阻止提交。共享钩子需将这一步限定在本仓库。
+
+```sh
+.githooks/pre-commit || exit $?
+```
+
+## 提交前复核
+
+代码暂存后，趁开发上下文完整，复核关联主题。事实发生变化时同步更新说明，有重要决策时记录原因、约束和取舍。将文档与代码一起暂存。
 
 ```sh
 python3 tool/docs.py affected api/schoolList.json lib/Pages/Import
