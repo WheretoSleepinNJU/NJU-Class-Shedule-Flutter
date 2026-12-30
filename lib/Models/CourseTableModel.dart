@@ -103,26 +103,21 @@ class CourseTableProvider {
     }
   }
 
-  Future<String> getSemesterStartMonday(int id) async {
-    await open();
-    List<Map<String, dynamic>> maps = await db!.query(
-      tableName,
-      columns: [columnId, columnName, columnData],
-      where: '$columnId = ?',
-      whereArgs: [id],
-    );
-    if (maps.isEmpty || maps[0]["data"] == null || maps[0]["data"] == "") {
-      return "";
-    }
+  Future<String> getSemesterStartMonday(int id) async =>
+      await getWeekAnchor(id, forCorrection: false) ?? '';
+
+  // null 禁止校准全局周数，空字符串允许旧课表沿用服务器日期。
+  Future<String?> getWeekAnchor(int id, {bool forCorrection = true}) async {
+    final data = (await getCourseTable(id))?.data;
+    if (data == null || data.isEmpty) return '';
     try {
-      Map rst = json.decode(maps[0]["data"]);
-      if (rst["semester_start_monday"] == null) {
-        return "";
+      final metadata = jsonDecode(data);
+      if (forCorrection && metadata['skip_global_week_correction'] == true) {
+        return null;
       }
-      return rst["semester_start_monday"];
-    } catch (e) {
-      // print(e);
-      return "";
+      return metadata['semester_start_monday'] as String? ?? '';
+    } catch (_) {
+      return '';
     }
   }
 
