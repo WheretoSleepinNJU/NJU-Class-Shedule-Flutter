@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 
@@ -61,8 +60,9 @@ class CourseTableViewState extends State<CourseTableView>
   late int _maxShowClasses;
   late int _maxShowDays;
   late int _tableIndex;
-  late int _nowWeekNum;
-  late int _nowShowWeekNum;
+  late TableWeek _calendar;
+  int get _nowWeekNum => _calendar.actual;
+  int get _nowShowWeekNum => _calendar.displayed;
   late double _screenWidth;
   late double _classTitleWidth;
   late double _classTitleHeight;
@@ -111,10 +111,10 @@ class CourseTableViewState extends State<CourseTableView>
     }
 
     _maxShowDays = _isShowWeekend ? 7 : 5;
-    _tableIndex = await ScopedModel.of<MainStateModel>(context).getClassTable();
-    _nowWeekNum = await ScopedModel.of<MainStateModel>(context).getWeek();
-    _nowShowWeekNum =
-        await ScopedModel.of<MainStateModel>(context).getTmpWeek();
+    final id = await ScopedModel.of<MainStateModel>(context).getClassTable();
+    final calendar = await WeekUtil.read(tableId: id);
+    _tableIndex = id;
+    _calendar = calendar;
 
     await _presenter.refreshClasses(_tableIndex, _nowShowWeekNum);
 
@@ -195,7 +195,9 @@ class CourseTableViewState extends State<CourseTableView>
         _weekPageController!.position.isScrollingNotifier.value;
     if (!isScrolling && (currentPage - targetPage).abs() > 0.001) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || _weekPageController == null) {
+        if (!mounted ||
+            targetPage != _nowShowWeekNum - 1 ||
+            _weekPageController == null) {
           return;
         }
         if (_weekPageController!.hasClients &&
@@ -399,7 +401,8 @@ class CourseTableViewState extends State<CourseTableView>
                     title: TimetableHeader(
                       displayedWeek: _nowShowWeekNum,
                       currentWeek: _nowWeekNum,
-                      date: DateTime.now(),
+                      date: _calendar.today,
+                      daysUntilStart: _calendar.daysUntilStart,
                       foregroundColor: mainColor,
                       onTap: () => _chooseWeek(context, model),
                     ),
@@ -420,8 +423,8 @@ class CourseTableViewState extends State<CourseTableView>
                                       const SettingsView(),
                             ),
                           );
-                          _backgroundVisit = BackgroundService.instance
-                              .ensureCurrent();
+                          _backgroundVisit =
+                              BackgroundService.instance.ensureCurrent();
                           await _backgroundVisit;
                           if (!mounted) return;
                           if (status == true) {
@@ -468,23 +471,20 @@ class CourseTableViewState extends State<CourseTableView>
                                           _isShowMonth,
                                           _isShowDate,
                                           _isWhiteMode,
-                                          _nowShowWeekNum - _nowWeekNum,
+                                          _calendar.displayedMonday,
                                         ),
                                         Flexible(
                                           child: PageView.builder(
                                             controller: _weekPageController,
-                                            itemCount: math.max(
-                                              Config.MAX_WEEKS,
-                                              math.max(
-                                                _nowWeekNum,
-                                                _nowShowWeekNum,
-                                              ),
-                                            ),
+                                            itemCount: Config.MAX_WEEKS,
                                             onPageChanged: (int index) {
                                               final int targetWeek = index + 1;
                                               if (targetWeek !=
                                                   _nowShowWeekNum) {
-                                                model.changeTmpWeek(targetWeek);
+                                                model.changeTmpWeek(
+                                                  targetWeek,
+                                                  tableId: _tableIndex,
+                                                );
                                                 Analytics.onEvent(
                                                   "week_choose",
                                                   {"action": "swipe"},

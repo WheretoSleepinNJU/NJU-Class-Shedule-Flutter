@@ -50,10 +50,10 @@ void main() {
     test('startup repairs incomplete week anchor $prefs', () async {
       SharedPreferences.setMockInitialValues(prefs);
       await WeekUtil.checkWeek();
-      final sp = await SharedPreferences.getInstance();
-      expect(DateTime.tryParse(sp.getString('lastWeekMonday')!), isNotNull);
-      expect(sp.getInt('weekIndex'), prefs['weekIndex'] ?? 1);
-      expect(sp.getInt('tmpWeekIndex'), prefs['weekIndex'] ?? 1);
+      final calendar = await WeekUtil.read();
+      expect(calendar.start.weekday, 1);
+      expect(calendar.actual, prefs['weekIndex'] ?? 1);
+      expect(calendar.displayed, calendar.actual);
     });
   }
   test('custom theme sentinel falls back safely if its color is lost', () {

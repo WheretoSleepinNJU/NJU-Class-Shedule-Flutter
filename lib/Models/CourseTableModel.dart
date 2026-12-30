@@ -106,7 +106,7 @@ class CourseTableProvider {
   Future<String> getSemesterStartMonday(int id) async =>
       await getWeekAnchor(id, forCorrection: false) ?? '';
 
-  // null 禁止校准全局周数，空字符串允许旧课表沿用服务器日期。
+  // null 禁止使用服务器默认日期，空字符串允许旧课表提示校准。
   Future<String?> getWeekAnchor(int id, {bool forCorrection = true}) async {
     final data = (await getCourseTable(id))?.data;
     if (data == null || data.isEmpty) return '';

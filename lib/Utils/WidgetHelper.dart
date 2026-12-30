@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'WeekUtil.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:wheretosleepinnju/Utils/ColorUtil.dart';
@@ -16,13 +17,13 @@ class WidgetHelper {
 
   static Future<void> refreshWidget(int tableId) async {
     try {
+      if (WidgetRefreshHelper.isSupportedPlatform) {
+        await WidgetRefreshHelper.manualRefresh();
+        return;
+      }
+      if (Platform.operatingSystem != 'ohos') return;
       CourseTableProvider tableProvider = CourseTableProvider();
       List<Map> classTimeList = await tableProvider.getClassTimeList(tableId);
-
-      String startMondayStr = await tableProvider.getSemesterStartMonday(
-        tableId,
-      );
-      int currentWeek = _calculateCurrentWeek(startMondayStr);
 
       CourseProvider courseProvider = CourseProvider();
       List rawList = await courseProvider.getAllCourses(tableId);
@@ -30,11 +31,8 @@ class WidgetHelper {
 
       final now = DateTime.now();
       final prefs = await SharedPreferences.getInstance();
-      currentWeek = widgetWeekAt(
-        now,
-        prefs.getInt('weekIndex') ?? currentWeek,
-        prefs.getString('lastWeekMonday'),
-      );
+      final currentWeek =
+          (await WeekUtil.read(tableId: tableId, now: now)).actual;
       final todayWeekday = now.weekday;
       final todayCourses = selectWidgetCourses(
         allCourses,
@@ -46,84 +44,30 @@ class WidgetHelper {
 
       List colorPool = await ColorPool.getColorPool();
 
-      if (Platform.isAndroid) {
-        await _updateAndroidWidget(todayCourses, dateStr, classTimeList);
-      } else if (Platform.isIOS) {
-        await _updateIOSWidget(todayCourses, dateStr, classTimeList);
-      } else if (Platform.operatingSystem == 'ohos') {
-        await _updateHarmonyWidget(
-          todayCourses,
-          dateStr,
-          classTimeList,
-          colorPool,
-          extra: {
-            'scheduleName':
-                (await tableProvider.getCourseTable(tableId))?.name ?? '',
-            'week': currentWeek,
-            'dateKey': _dateKey(now),
-            'tomorrowPreviewHour':
-                prefs.getInt('widgetTomorrowPreviewHour') ?? 21,
-            'days': buildHarmonyDays(
-              allCourses,
-              now,
-              currentWeek,
-              classTimeList,
-              colorPool,
-            ),
-          },
-        );
-      } else {
-        debugPrint("This platform didn't support Widget");
-      }
+      final table = await tableProvider.getCourseTable(tableId);
+      if (prefs.getInt('tableId') != tableId) return;
+      await _updateHarmonyWidget(
+        todayCourses,
+        dateStr,
+        classTimeList,
+        colorPool,
+        extra: {
+          'scheduleName': table?.name ?? '',
+          'week': currentWeek,
+          'dateKey': _dateKey(now),
+          'tomorrowPreviewHour':
+              prefs.getInt('widgetTomorrowPreviewHour') ?? 21,
+          'days': buildHarmonyDays(
+            allCourses,
+            now,
+            currentWeek,
+            classTimeList,
+            colorPool,
+          ),
+        },
+      );
     } catch (e) {
       debugPrint("Flutter: Error refreshing widget: $e");
-    }
-  }
-
-  static Future<void> _updateAndroidWidget(
-    List<Course> courses,
-    String dateStr,
-    List<Map> classTimeList,
-  ) async {
-    try {
-      debugPrint("Flutter[Android]: Updating widget via UnifiedDataService...");
-      // 与 iOS 端保持一致：不手动传递此处的 courses，而是触发 UnifiedDataService
-      // 的完整刷新流程，由它统一从数据库取数并通过 MethodChannel 下发给原生端，
-      // 保证两端小组件的数据口径完全相同。
-      bool success = await WidgetRefreshHelper.manualRefresh();
-
-      if (success) {
-        debugPrint("Flutter[Android]: Widget update triggered successfully");
-      } else {
-        debugPrint("Flutter[Android]: Widget update failed or skipped");
-      }
-    } catch (e) {
-      debugPrint("Flutter[Android]: Failed to update: $e");
-    }
-  }
-
-  static Future<void> _updateIOSWidget(
-    List<Course> courses,
-    String dateStr,
-    List<Map> classTimeList,
-  ) async {
-    try {
-      debugPrint("Flutter[iOS]: Updating widget via UnifiedDataService...");
-      // 使用新版 WidgetRefreshHelper 进行刷新
-      // 需要导入 'package:wheretosleepinnju/core/widget_data/utils/widget_refresh_helper.dart';
-      // 注意：这里我们使用 manualRefresh，它会清除缓存并强制重新计算
-      // 实际上 WidgetHelper 的调用者已经提供了很多数据，但 UnifiedDataService
-      // 有自己的一套完整获取和处理数据的逻辑，为了保证数据一致性（特别是 App Group 数据），
-      // 我们选择触发 Service 的完整刷新流程，而不是手动传递这里的 courses 参数。
-      bool success = await WidgetRefreshHelper.manualRefresh();
-
-      if (success) {
-        debugPrint("Flutter[iOS]: Widget update triggered successfully");
-      } else {
-        debugPrint("Flutter[iOS]: Widget update failed or skipped");
-      }
-    } catch (e) {
-      debugPrint("Flutter[iOS]: Failed to update: $e");
     }
   }
 
@@ -248,25 +192,6 @@ class WidgetHelper {
     return "#2196F3";
   }
 
-  static int _calculateCurrentWeek(String startMondayStr) {
-    if (startMondayStr.isEmpty) return 1;
-    try {
-      DateTime start = DateTime.parse(startMondayStr);
-      // 将时间重置为当天的 00:00:00，避免时分秒影响计算
-      start = DateTime(start.year, start.month, start.day);
-      DateTime now = DateTime.now();
-      now = DateTime(now.year, now.month, now.day);
-
-      int daysDiff = now.difference(start).inDays;
-      if (daysDiff < 0) return 1; // 还没开学
-
-      return (daysDiff / 7).floor() + 1;
-    } catch (e) {
-      debugPrint("Flutter: Calc week error: $e");
-      return 1;
-    }
-  }
-
   static String _getWeekdayStr(int day) {
     const days = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
     if (day >= 1 && day <= 7) return days[day - 1];
@@ -351,10 +276,8 @@ class WidgetHelper {
     );
     String dateStr = _getWeekdayStr(todayWeekday) + " (测试)";
 
-    if (Platform.isAndroid) {
-      await _updateAndroidWidget(mockCourses, dateStr, mockTimeList);
-    } else if (Platform.isIOS) {
-      await _updateIOSWidget(mockCourses, dateStr, mockTimeList);
+    if (WidgetRefreshHelper.isSupportedPlatform) {
+      await WidgetRefreshHelper.manualRefresh();
     } else if (Platform.operatingSystem == 'ohos') {
       List colorPool = await ColorPool.getColorPool();
       await _updateHarmonyWidget(mockCourses, dateStr, mockTimeList, colorPool);

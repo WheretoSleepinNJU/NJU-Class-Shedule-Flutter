@@ -49,13 +49,15 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m13(received, total) => "已接收 ${received}/${total}";
 
-  static String m14(num) => "第${num}周";
+  static String m14(days) => "${days} days until term starts";
 
-  static String m15(start, end) => "${start}-${end} 周";
+  static String m15(num) => "第${num}周";
 
-  static String m16(hour) => "${hour}:00";
+  static String m16(start, end) => "${start}-${end} 周";
 
-  static String m17(minutes) => "${minutes} 分钟";
+  static String m17(hour) => "${hour}:00";
+
+  static String m18(minutes) => "${minutes} 分钟";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -566,6 +568,8 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "tap_blank_to_close": MessageLookupByLibrary.simpleMessage("点击空白处关闭"),
     "tap_to_refresh": MessageLookupByLibrary.simpleMessage("点击刷新"),
+    "term_countdown": m14,
+    "term_ended": MessageLookupByLibrary.simpleMessage("Term ended"),
     "this_week": MessageLookupByLibrary.simpleMessage("This week"),
     "time_pending": MessageLookupByLibrary.simpleMessage("时间待定"),
     "to": MessageLookupByLibrary.simpleMessage("-"),
@@ -592,9 +596,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "view_week_timetable": MessageLookupByLibrary.simpleMessage(
       "View week timetable",
     ),
-    "week": m14,
+    "week": m15,
     "week_day": MessageLookupByLibrary.simpleMessage("上课日期"),
-    "week_duration": m15,
+    "week_duration": m16,
     "week_num_invalid_dialog_content": MessageLookupByLibrary.simpleMessage(
       "课程结束周数应大于起始周数",
     ),
@@ -623,8 +627,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "widget_approaching_minutes_title": MessageLookupByLibrary.simpleMessage(
       "即将上课提醒时间",
     ),
-    "widget_hour_unit": m16,
-    "widget_minutes_unit": m17,
+    "widget_hour_unit": m17,
+    "widget_minutes_unit": m18,
     "widget_settings_saved": MessageLookupByLibrary.simpleMessage("小组件设置已保存"),
     "widget_tomorrow_preview_hour_subtitle":
         MessageLookupByLibrary.simpleMessage("晚上几点后显示明天的课程"),

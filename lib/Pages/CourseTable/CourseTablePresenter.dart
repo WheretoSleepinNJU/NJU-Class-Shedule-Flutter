@@ -113,13 +113,12 @@ class CourseTablePresenter {
   }
 
   Future<bool> showAfterImport(BuildContext context) async {
+    final importedId = await ScopedModel.of<MainStateModel>(context).getClassTable();
     Dio dio = Dio();
     String url = Url.UPDATE_ROOT + '/complete.json';
     Response response = await dio.get(url);
-    // Correcting the week is not part of the post-import dialog: it must run
-    // regardless of whether the welcome/donation dialog is enabled for this
-    // build (iOS hides it from App Store review versions).
-    await _fixSemesterWeek(context, response);
+    if (!context.mounted) return false;
+    await _fixSemesterWeek(context, response, importedId);
     if (!await _shouldShowDonate()) {
       return true;
     }
@@ -141,19 +140,15 @@ class CourseTablePresenter {
   }
 
   Future<void> _fixSemesterWeek(
-      BuildContext context, Response response) async {
+      BuildContext context, Response response, int id) async {
     if (response.statusCode == HttpStatus.ok) {
-      String semesterStartMonday = response.data['semester_start_monday'];
-      int index = await ScopedModel.of<MainStateModel>(context).getClassTable();
-      CourseTableProvider courseTableProvider = CourseTableProvider();
-      final tmpSemesterStartMonday = await courseTableProvider.getWeekAnchor(index);
-      if (tmpSemesterStartMonday == null) return;
-      if (tmpSemesterStartMonday != "") {
-        semesterStartMonday = tmpSemesterStartMonday;
-      }
-      bool isSameWeek = await WeekUtil.isSameWeek(semesterStartMonday, 1);
-      if (!isSameWeek) {
-        await changeWeek(context, semesterStartMonday);
+      if (await ScopedModel.of<MainStateModel>(context).getClassTable() != id) return;
+      // Explicit term calendars are already applied locally. Only legacy
+      // undated imports may offer the server default, with user confirmation.
+      if (await CourseTableProvider().getWeekAnchor(id) != '') return;
+      final start = WeekUtil.parseStart(response.data['semester_start_monday']?.toString());
+      if (start != null && (await WeekUtil.read(tableId: id)).start != start && context.mounted) {
+        await changeWeek(context, id, start);
       }
     }
   }
@@ -253,7 +248,7 @@ class CourseTablePresenter {
   }
 
   Future<bool> changeWeek(
-      BuildContext context, String semesterStartMonday) async {
+      BuildContext context, int id, DateTime start) async {
     await showDialog(
       context: context,
       barrierDismissible: false,
@@ -261,7 +256,7 @@ class CourseTablePresenter {
           Text(S.of(context).fix_week_dialog_content), widgetCancelAction: () {
         Navigator.of(context).pop();
       }, widgetOKAction: () async {
-        await WeekUtil.initWeek(semesterStartMonday, 1);
+        await WeekUtil.setStart(id, start);
         ScopedModel.of<MainStateModel>(context).refresh();
         Toast.showToast(S.of(context).fix_week_toast_success, context);
         Navigator.of(context).pop(true);

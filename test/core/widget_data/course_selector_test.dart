@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:wheretosleepinnju/Utils/WeekUtil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wheretosleepinnju/Models/CourseModel.dart';
 import 'package:wheretosleepinnju/core/widget_data/services/course_selector.dart';
@@ -20,14 +21,19 @@ void main() {
     expect(selectWidgetCourses(courses, 2, day: 1), hasLength(2));
   });
   test('stored week advances at Monday, including backward date changes', () {
-    expect(widgetWeekAt(DateTime(2026, 10, 25, 23, 59), 1, '2026-10-19'), 1);
-    expect(widgetWeekAt(DateTime(2026, 10, 26), 1, '2026-10-19'), 2);
-    expect(widgetWeekAt(DateTime(2026, 11, 2), 1, '2026-10-19'), 3);
-    expect(widgetWeekAt(DateTime(2026, 10, 18), 1, '2026-10-19'), 0);
+    final calendar = TableWeek(
+      DateTime.utc(2026, 10, 19),
+      DateTime.utc(2026, 10, 25),
+      null,
+    );
+    expect(calendar.numberAt(DateTime(2026, 10, 25, 23, 59)), 1);
+    expect(calendar.numberAt(DateTime(2026, 10, 26)), 2);
+    expect(calendar.numberAt(DateTime(2026, 11, 2)), 3);
+    expect(calendar.numberAt(DateTime(2026, 10, 18)), 0);
   });
   test('Sunday additions use this week while Monday preview uses the next', () {
     final sunday = DateTime(2026, 10, 25, 14);
-    final week = widgetWeekAt(sunday, 6, '2026-10-19');
+    final week = TableWeek(DateTime.utc(2026, 9, 14), sunday, null).actual;
     final courses = [
       Course(1, 'Sunday added', '[6]', 7, 1, 0, 0),
       Course(1, 'Other Sunday', '[7]', 7, 1, 0, 0),

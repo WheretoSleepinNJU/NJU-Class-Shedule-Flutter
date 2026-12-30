@@ -42,6 +42,14 @@ let tuesday = course("Tuesday", day: 2, weeks: [1, 2])
 let unscheduled = course("EmptyWeeks", day: 1, weeks: [])
 values["todayCourses"] = [monday, nextWeek, unscheduled]
 values["semesterCourses"] = [monday, nextWeek, tuesday, unscheduled]
+var upcoming = values
+upcoming["currentWeek"] = -1
+let future = decode(upcoming)
+check(future.normalized(at: date("2026-10-19T13:00:00+08:00"), calendar: calendar).todayCourses.isEmpty,
+      "future timetable does not show week one today")
+let eve = future.normalized(at: date("2026-11-01T23:59:00+08:00"), calendar: calendar)
+check(eve.currentWeek == 0 && eve.todayCourses.isEmpty && eve.tomorrowCourses.map(\.id) == ["ThisWeek"],
+      "Sunday before opening previews the first Monday")
 let source = decode(values)
 let same = source.normalized(at: date("2026-10-19T13:00:00+08:00"), calendar: calendar)
 check(same.todayCourses.map(\.id) == ["ThisWeek"], "same-day snapshot excludes other weeks and empty weeks (#71)")

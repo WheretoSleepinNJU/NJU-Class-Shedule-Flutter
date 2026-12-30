@@ -11,6 +11,8 @@ import '../../../Models/CourseModel.dart';
 import '../../../Models/CourseTableModel.dart' as CourseTableDb;
 import 'course_selector.dart';
 import '../../../Utils/ColorUtil.dart';
+import '../../../Utils/WeekUtil.dart';
+import '../../../Resources/Config.dart';
 
 /// 统一数据服务
 /// 为 Widget 和 Live Activity 提供数据支持
@@ -137,12 +139,7 @@ class UnifiedDataService {
       var currentTableId = _preferences.getInt('tableId') ?? 0;
       print('[UnifiedDataService] 📊 SharedPreferences中的课程表ID: $currentTableId');
 
-      // 2. 获取当前周次（使用现有逻辑）
       final now = DateTime.now();
-      final currentWeek = widgetWeekAt(now,
-          _preferences.getInt('weekIndex') ?? 1,
-          _preferences.getString('lastWeekMonday'));
-
       // 3. 获取课表名称和时间模板（从数据库读取）
       final courseTableProvider = CourseTableDb.CourseTableProvider();
       var courseTable = await courseTableProvider.getCourseTable(currentTableId);
@@ -161,6 +158,8 @@ class UnifiedDataService {
         }
       }
 
+      final currentWeek = (await WeekUtil.read(
+          tableId: currentTableId, now: now, provider: courseTableProvider)).actual;
       final scheduleName = courseTable?.name ?? '我的课表';
       print('[UnifiedDataService] 📊 课表名称: $scheduleName');
 
@@ -261,7 +260,8 @@ class UnifiedDataService {
     if (course.weeks != null) {
       try {
         final weeks = json.decode(course.weeks!);
-        weeksList = List<int>.from(weeks);
+        weeksList = List<int>.from(weeks)
+            .where((w) => w >= 1 && w <= Config.MAX_WEEKS).toList();
       } catch (e) {
         // ignore
       }

@@ -82,7 +82,7 @@ private struct DateHeaderView: View {
 
             Spacer()
 
-            if let week = currentWeek {
+            if let week = currentWeek, (1...25).contains(week) {
                 Text("第 \(week) 周")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundColor(.secondary)

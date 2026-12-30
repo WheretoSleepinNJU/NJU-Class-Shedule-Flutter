@@ -8,10 +8,10 @@ mixin ClassTableStateModel on Model {
   get classTableIndex => _classTableIndex;
 
   Future<bool> changeclassTable(int classTableIndex) async {
-    _classTableIndex = classTableIndex;
-    notifyListeners();
     SharedPreferences sp = await SharedPreferences.getInstance();
     await sp.setInt("tableId", classTableIndex);
+    _classTableIndex = classTableIndex;
+    notifyListeners();
 
     // 刷新 Widget
     await WidgetRefreshHelper.refreshAfterTableChanged();

@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wheretosleepinnju/Pages/CourseTable/Widgets/TimetableHeader.dart';
+import 'package:wheretosleepinnju/Pages/CourseTable/Widgets/WeekTitle.dart';
 import 'package:wheretosleepinnju/Pages/CourseTable/Widgets/WeekPickerSheet.dart';
 import 'package:wheretosleepinnju/Utils/States/MainState.dart';
 import 'package:wheretosleepinnju/Resources/Themes.dart';
@@ -14,6 +15,7 @@ import 'package:wheretosleepinnju/generated/l10n.dart';
 Widget harness({
   required ValueChanged<WeekSelection?> result,
   int current = 6,
+  int? daysUntilStart,
   int displayed = 6,
   double scale = 1,
   Brightness brightness = Brightness.light,
@@ -46,6 +48,7 @@ Widget harness({
             title: TimetableHeader(
               displayedWeek: displayed,
               currentWeek: current,
+              daysUntilStart: daysUntilStart,
               date: DateTime(2026, 10, 25),
               onTap:
                   () async => result(
@@ -71,6 +74,46 @@ Future<void> openPicker(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('week dates follow the selected Monday across month boundaries', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: WeekTitle(
+            7,
+            40,
+            40,
+            false,
+            true,
+            null,
+            DateTime.utc(2027, 3, 29),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('03/29'), findsOneWidget);
+    expect(find.text('04/04'), findsOneWidget);
+  });
+
+  testWidgets('future countdown and history avoid out-of-range week labels', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      harness(result: (_) {}, current: -12, displayed: 1, daysUntilStart: 85),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('距开学还有 85 天'), findsOneWidget);
+    await tester.pumpWidget(
+      harness(result: (_) {}, current: 62, displayed: 25),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('已结课'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('timetable-week-menu')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('62'), findsNothing);
+  });
+
   testWidgets('title is left aligned with the real date subtitle and arrow', (
     tester,
   ) async {
@@ -284,9 +327,7 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       final model = MainStateModel();
       final notification = Completer<int?>();
-      model.addListener(
-        () => notification.complete(prefs.getInt('tmpWeekIndex')),
-      );
+      model.addListener(() => notification.complete(model.getTmpWeek()));
       await model.changeTmpWeek(8);
       expect(await notification.future, 8);
       expect(prefs.getInt('weekIndex'), 6);
@@ -305,12 +346,10 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       final model = MainStateModel();
       await model.changeWeek(9);
-      expect(prefs.getInt('weekIndex'), 9);
-      expect(prefs.getInt('tmpWeekIndex'), 9);
-      final monday = DateTime.parse(prefs.getString('lastWeekMonday')!);
-      final now = DateTime.now();
-      expect(monday.weekday, 1);
-      expect(now.difference(monday).inDays, inInclusiveRange(0, 6));
+      expect(await model.getWeek(), 9);
+      expect(await model.getTmpWeek(), 9);
+      final start = DateTime.parse(prefs.getString('weekStart.0')!);
+      expect(start.weekday, 1);
     },
   );
 }
