@@ -135,6 +135,21 @@ class S {
     return Intl.message('双周', name: 'double_week', desc: '', args: []);
   }
 
+  /// `{days} days until term starts`
+  String term_countdown(Object days) {
+    return Intl.message(
+      '$days days until term starts',
+      name: 'term_countdown',
+      desc: '',
+      args: [days],
+    );
+  }
+
+  /// `Term ended`
+  String get term_ended {
+    return Intl.message('Term ended', name: 'term_ended', desc: '', args: []);
+  }
+
   /// `[未开学]`
   String get not_open {
     return Intl.message('[未开学]', name: 'not_open', desc: '', args: []);

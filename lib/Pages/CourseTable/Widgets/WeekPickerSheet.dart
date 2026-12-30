@@ -54,10 +54,7 @@ class _WeekPickerSheetState extends State<WeekPickerSheet> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final colors = Theme.of(context).colorScheme;
-    final maxWeek = math.max(
-      Config.MAX_WEEKS,
-      math.max(widget.currentWeek, widget.displayedWeek),
-    );
+    const maxWeek = Config.MAX_WEEKS;
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 2,
       child: SafeArea(
@@ -99,7 +96,7 @@ class _WeekPickerSheetState extends State<WeekPickerSheet> {
                             _editingCurrentWeek = !_editingCurrentWeek;
                             _selectedWeek =
                                 _editingCurrentWeek
-                                    ? math.max(1, widget.currentWeek)
+                                    ? widget.currentWeek.clamp(1, maxWeek)
                                     : widget.displayedWeek;
                           }),
                       child: Text(
@@ -115,7 +112,11 @@ class _WeekPickerSheetState extends State<WeekPickerSheet> {
                   _editingCurrentWeek
                       ? s.change_current_week_hint
                       : '${s.change_week_subtitle}'
-                          '${widget.currentWeek < 1 ? s.not_open : s.week(widget.currentWeek)}',
+                          '${widget.currentWeek < 1
+                              ? s.not_open
+                              : widget.currentWeek > maxWeek
+                              ? s.term_ended
+                              : s.week(widget.currentWeek)}',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),

@@ -14,125 +14,35 @@ void main() {
         .first;
   }
 
-  test(
-    'cold startup resets the viewed week without changing the actual week',
-    () async {
+  for (final old in [-2, 0, 6, 25]) {
+    test('migration advances $old across Monday and bounds the view', () async {
       SharedPreferences.setMockInitialValues({
-        'lastWeekMonday': monday(),
-        'weekIndex': 6,
+        'lastWeekMonday': monday(offset: -1),
+        'weekIndex': old,
         'tmpWeekIndex': 8,
       });
       await WeekUtil.checkWeek(resetDisplayedWeek: true);
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getInt('weekIndex'), 6);
-      expect(prefs.getInt('tmpWeekIndex'), 6);
-      expect(prefs.getString('lastWeekMonday'), monday());
-    },
-  );
-
-  test('same-week foreground checks retain the week being browsed', () async {
-    SharedPreferences.setMockInitialValues({
-      'lastWeekMonday': monday(),
-      'weekIndex': 6,
-      'tmpWeekIndex': 8,
+      final calendar = await WeekUtil.read();
+      expect(calendar.actual, old + 1);
+      expect(calendar.displayed, (old + 1).clamp(1, 25));
+      expect(calendar.start.weekday, 1);
+      await WeekUtil.browse(12);
+      await WeekUtil.checkWeek();
+      expect((await WeekUtil.read()).displayed, 12);
+      expect(
+        (await WeekUtil.read(now: DateTime.parse(monday(offset: 1)))).displayed,
+        (old + 2).clamp(1, 25),
+      );
+      await WeekUtil.checkWeek(resetDisplayedWeek: true);
+      expect((await WeekUtil.read()).displayed, calendar.displayed);
     });
-    await WeekUtil.checkWeek();
-    await WeekUtil.checkWeek();
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getInt('weekIndex'), 6);
-    expect(prefs.getInt('tmpWeekIndex'), 8);
-  });
-
-  test(
-    'cold startup advances the calendar week before resetting the view',
-    () async {
-      SharedPreferences.setMockInitialValues({
-        'lastWeekMonday': monday(offset: -1),
-        'weekIndex': 6,
-        'tmpWeekIndex': 12,
-      });
-      await WeekUtil.checkWeek(resetDisplayedWeek: true);
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getInt('weekIndex'), 7);
-      expect(prefs.getInt('tmpWeekIndex'), 7);
-      expect(prefs.getString('lastWeekMonday'), monday());
-    },
-  );
-
-  test(
-    'foreground checks still return to the new current week across Monday',
-    () async {
-      SharedPreferences.setMockInitialValues({
-        'lastWeekMonday': monday(offset: -1),
-        'weekIndex': 6,
-        'tmpWeekIndex': 12,
-      });
-      await WeekUtil.checkWeek();
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getInt('weekIndex'), 7);
-      expect(prefs.getInt('tmpWeekIndex'), 7);
-    },
-  );
-
-  for (final week in [-2, 0]) {
-    test(
-      'cold startup keeps pre-semester $week but displays week one',
-      () async {
-        SharedPreferences.setMockInitialValues({
-          'lastWeekMonday': monday(),
-          'weekIndex': week,
-          'tmpWeekIndex': 8,
-        });
-        await WeekUtil.checkWeek(resetDisplayedWeek: true);
-        final prefs = await SharedPreferences.getInstance();
-        expect(prefs.getInt('weekIndex'), week);
-        expect(prefs.getInt('tmpWeekIndex'), 1);
-      },
-    );
   }
-
-  test(
-    'entering the week before semester clamps the cold-start view',
-    () async {
-      SharedPreferences.setMockInitialValues({
-        'lastWeekMonday': monday(offset: -1),
-        'weekIndex': -1,
-        'tmpWeekIndex': 8,
-      });
-      await WeekUtil.checkWeek(resetDisplayedWeek: true);
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getInt('weekIndex'), 0);
-      expect(prefs.getInt('tmpWeekIndex'), 1);
-    },
-  );
-
-  test(
-    'cold startup repairs a broken anchor while preserving a calibrated week',
-    () async {
-      SharedPreferences.setMockInitialValues({
-        'lastWeekMonday': 'invalid',
-        'weekIndex': 9,
-        'tmpWeekIndex': 15,
-      });
-      await WeekUtil.checkWeek(resetDisplayedWeek: true);
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getInt('weekIndex'), 9);
-      expect(prefs.getInt('tmpWeekIndex'), 9);
-      expect(prefs.getString('lastWeekMonday'), monday());
-    },
-  );
-
-  test(
-    'missing viewed week initializes during an ordinary foreground check',
-    () async {
-      SharedPreferences.setMockInitialValues({
-        'lastWeekMonday': monday(),
-        'weekIndex': 6,
-      });
-      await WeekUtil.checkWeek();
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getInt('weekIndex'), 6);
-      expect(prefs.getInt('tmpWeekIndex'), 6);
-    },
-  );
+  test('broken legacy date preserves calibrated week', () async {
+    SharedPreferences.setMockInitialValues({
+      'lastWeekMonday': 'invalid',
+      'weekIndex': 9,
+    });
+    await WeekUtil.checkWeek(resetDisplayedWeek: true);
+    expect((await WeekUtil.read()).actual, 9);
+  });
 }

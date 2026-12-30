@@ -146,10 +146,10 @@ void main() {
           for (final scenario in [
             (6, 6, 'current', '南哪课表  第6周'),
             (6, 8, 'non-current', '南哪课表  第8周 [非本周]'),
-            (0, 1, 'not-started', '南哪课表  第1周 [未开学]'),
+            (0, 1, 'not-started', '南哪课表  第1周 距开学还有 ${8 - DateTime.now().weekday} 天'),
           ]) {
             await WeekUtil.setNowWeek(scenario.$1);
-            await prefs.setInt('tmpWeekIndex', scenario.$2);
+            await WeekUtil.browse(scenario.$2);
             await home(ThemeMode.light);
             expect(find.text(scenario.$4), findsOneWidget);
             await snap(
@@ -188,8 +188,8 @@ void main() {
         await tap(key('week-picker-8'));
         await until(course('第8周 · 学术写作'));
         await prefs.reload();
-        expect(prefs.getInt('weekIndex'), 6);
-        expect(prefs.getInt('tmpWeekIndex'), 8);
+        expect((await WeekUtil.read()).actual, 6);
+        expect((await WeekUtil.read()).displayed, 8);
         expect(find.text('南哪课表  第8周 [非本周]'), findsOneWidget);
         await snap('view-week8', '查看第8周已切换课表；实际当前周仍为6。');
         await open();
@@ -197,8 +197,8 @@ void main() {
         await tap(key('week-picker-9'));
         await close();
         await prefs.reload();
-        expect(prefs.getInt('weekIndex'), 6);
-        expect(prefs.getInt('tmpWeekIndex'), 8);
+        expect((await WeekUtil.read()).actual, 6);
+        expect((await WeekUtil.read()).displayed, 8);
         await report({
           'event': 'result',
           'id': 'browse-and-cancel',
@@ -209,13 +209,13 @@ void main() {
         await open();
         await tap(key('week-picker-mode'));
         await tap(key('week-picker-9'));
-        expect(prefs.getInt('weekIndex'), 6);
+        expect((await WeekUtil.read()).actual, 6);
         await snap('edit-current-week', '修改模式中选择第9周；确认前未修改实际周数。');
         await tap(key('confirm-current-week'));
         await until(course('当前周课程 · 软件工程'));
         await prefs.reload();
-        expect(prefs.getInt('weekIndex'), 9);
-        expect(prefs.getInt('tmpWeekIndex'), 9);
+        expect((await WeekUtil.read()).actual, 9);
+        expect((await WeekUtil.read()).displayed, 9);
         expect(find.text('南哪课表  第9周'), findsOneWidget);
         await snap('current-week9', '确认后当前周与浏览周均为9，课表显示第9周课程。');
         if (Platform.isAndroid || Platform.isIOS) {

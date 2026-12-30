@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../Resources/Constant.dart';
+import '../../../Resources/Config.dart';
 import '../../../generated/l10n.dart';
 
 class TimetableHeader extends StatelessWidget {
@@ -12,10 +13,12 @@ class TimetableHeader extends StatelessWidget {
     required this.date,
     required this.onTap,
     this.foregroundColor,
+    this.daysUntilStart,
   });
 
   final int displayedWeek;
   final int currentWeek;
+  final int? daysUntilStart;
   final DateTime date;
   final VoidCallback onTap;
   final Color? foregroundColor;
@@ -31,7 +34,11 @@ class TimetableHeader extends StatelessWidget {
     // browsing a week other than the actual current week.
     final status =
         currentWeek < 1
-            ? s.not_open
+            ? daysUntilStart == null
+                ? s.not_open
+                : s.term_countdown(daysUntilStart!)
+            : currentWeek > Config.MAX_WEEKS
+            ? s.term_ended
             : currentWeek != displayedWeek
             ? s.not_this_week
             : '';
@@ -43,7 +50,7 @@ class TimetableHeader extends StatelessWidget {
         button: true,
         label:
             '${s.view_week_timetable}，$weekLabel，'
-            '${s.change_week_subtitle}${currentWeek < 1 ? s.not_open : s.week(currentWeek)}',
+            '${s.change_week_subtitle}${currentWeek < 1 || currentWeek > Config.MAX_WEEKS ? status : s.week(currentWeek)}',
         child: InkWell(
           key: const ValueKey('timetable-week-menu'),
           onTap: onTap,

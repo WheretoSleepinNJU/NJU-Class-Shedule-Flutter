@@ -407,6 +407,17 @@ public class WidgetStateResolverTest {
     }
 
     @Test
+    public void futureTermWaitsForOpeningMonday() throws Exception {
+        WidgetScheduleData data = WidgetScheduleData.fromJson(semesterData().put("currentWeek", 0));
+        WidgetScheduleData eve = WidgetStateResolver.normalizeForCurrentDay(data, onDate("2026-11-08"));
+        assertTrue(eve.todayCourses.isEmpty());
+        assertEquals("odd", eve.tomorrowCourses.get(0).id);
+        WidgetScheduleData opening = WidgetStateResolver.normalizeForCurrentDay(data, onDate("2026-11-09"));
+        assertEquals(1, opening.currentWeek);
+        assertEquals("odd", opening.todayCourses.get(0).id);
+    }
+
+    @Test
     public void sundayPreviewUsesNextWeekSnapshot() throws Exception {
         WidgetScheduleData data = WidgetScheduleData.fromJson(semesterData());
         Date sundayNight = WidgetStateResolver.parseIsoDate("2026-11-08T21:00:00.000");

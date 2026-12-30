@@ -68,7 +68,7 @@ export struct ScheduleCard {
           .fontSize(12).fontColor($r('app.color.widget_font_primary')).maxLines(1)
         Text(this.data.date).fontSize(12).fontWeight(FontWeight.Medium)
           .fontColor($r('app.color.widget_accent')).maxLines(1).layoutWeight(1)
-        if (this.data.week) {
+        if (this.data.week && this.data.week >= 1 && this.data.week <= 25) {
           Text(`第${this.data.week}周`).fontSize(10).fontColor($r('app.color.widget_font_secondary'))
         }
       }.width('100%').onClick(() => this.openApp())

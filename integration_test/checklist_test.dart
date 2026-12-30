@@ -334,7 +334,7 @@ void main() {
             for (final course in fixtures) {
               await courses.insert(course);
             }
-            await prefs.setInt('tmpWeekIndex', 1);
+            await WeekUtil.browse(1);
             await home();
             expect(
               find.text('QA-Odd@QA-101', findRichText: true),
@@ -588,7 +588,7 @@ void main() {
           });
           await scenario('R05-accessibility', () async {
             await prefs.setInt('tableId', fixture.id!);
-            await prefs.setInt('tmpWeekIndex', 1);
+            await WeekUtil.browse(1);
             await courses.deleteByTable(fixture.id!);
             await courses.insert(
               Course(
@@ -645,7 +645,7 @@ void main() {
           });
           await scenario('R06-dialogs', () async {
             await prefs.setInt('tableId', fixture.id!);
-            await prefs.setInt('tmpWeekIndex', 1);
+            await WeekUtil.browse(1);
             await courses.deleteByTable(fixture.id!);
             const longTitle = 'QA-超过十五字的完整课程名称与课堂讨论实践';
             final course = await courses.insert(
@@ -874,7 +874,7 @@ void main() {
           });
           await scenario('U04-mixed-overlap', () async {
             await prefs.setInt('tableId', fixture.id!);
-            await prefs.setInt('tmpWeekIndex', 1);
+            await WeekUtil.browse(1);
             await courses.deleteByTable(fixture.id!);
             await courses.insert(
               Course(
@@ -905,7 +905,7 @@ void main() {
         if (const bool.fromEnvironment('QA_NATIVE_WIDGETS')) {
           await scenario('W03-native-fixture', () async {
             await prefs.setInt('tableId', fixture.id!);
-            await prefs.setInt('tmpWeekIndex', 1);
+            await WeekUtil.browse(1);
             await courses.deleteByTable(fixture.id!);
             final now = DateTime.now();
             String time(int offset) {

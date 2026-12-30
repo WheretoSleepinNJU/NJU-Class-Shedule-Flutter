@@ -12,6 +12,8 @@
   "not_this_week": "[非本周]",
   "single_week": "单周",
   "double_week": "双周",
+  "term_countdown": "{days} days until term starts",
+  "term_ended": "Term ended",
   "not_open": "[未开学]",
   "free_time": "自由时间",
   "unknown_place": "未知地点",

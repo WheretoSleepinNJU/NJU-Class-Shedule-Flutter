@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import '../../../Utils/Analytics.dart';
 import 'package:scoped_model/scoped_model.dart';
 import '../../../Utils/States/MainState.dart';
-import '../../../Utils/WeekUtil.dart';
 import '../../../Components/Toast.dart';
 import '../../../Components/Dialog.dart';
 import '../../../Resources/Config.dart';
@@ -22,23 +21,22 @@ class WeekChanger extends StatelessWidget {
           } else {
             return ListTile(
               title: Text(S.of(context).change_week_title),
-              subtitle: Text(S.of(context).change_week_subtitle +
-                  S.of(context).week(snapshot.data.toString())),
+              subtitle: Text(snapshot.data! < 1 ? S.of(context).not_open
+                  : snapshot.data! > Config.MAX_WEEKS ? S.of(context).term_ended
+                  : S.of(context).change_week_subtitle + S.of(context).week(snapshot.data.toString())),
               onTap: () async {
                 Analytics.onEvent("week_change", {"action": "show"});
                 await showDialog<String>(
                   context: context,
                   builder: (BuildContext context) {
-                    int changedWeek = snapshot.data! - 1;
+                    int changedWeek = snapshot.data!.clamp(1, Config.MAX_WEEKS) - 1;
                     return MDialog(
                         S.of(context).change_week_title,
                         SizedBox(
                             height: 96,
                             child: CupertinoPicker(
                                 scrollController: FixedExtentScrollController(
-                                  initialItem: snapshot.data! > Config.MAX_WEEKS
-                                      ? -1
-                                      : snapshot.data! - 1,
+                                  initialItem: changedWeek,
                                 ),
                                 itemExtent: 32.0,
                                 // backgroundColor: Colors.white,
@@ -88,7 +86,7 @@ class WeekChanger extends StatelessWidget {
     if (changedWeek == nowWeek - 1) {
       Toast.showToast(S.of(context).nowweek_not_edited_success_toast, context);
     } else {
-      await WeekUtil.setNowWeek(changedWeek + 1);
+      await MainStateModel.of(context).changeWeek(changedWeek + 1);
       Toast.showToast(S.of(context).nowweek_edited_success_toast, context);
       ScopedModel.of<MainStateModel>(context).refresh();
       Navigator.of(context).pop();

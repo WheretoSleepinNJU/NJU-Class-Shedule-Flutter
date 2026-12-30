@@ -332,7 +332,7 @@ public class WidgetRenderer {
                 new SimpleDateFormat("M.d", Locale.getDefault()).format(date));
         views.setTextViewText(R.id.widget_weekday, weekdayText(date));
 
-        if (state.hasData()) {
+        if (state.hasData() && state.data.currentWeek >= 1 && state.data.currentWeek <= 25) {
             views.setViewVisibility(R.id.widget_week_index, android.view.View.VISIBLE);
             views.setTextViewText(R.id.widget_week_index,
                     context.getString(R.string.widget_week_index, state.data.currentWeek));

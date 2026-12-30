@@ -1,7 +1,7 @@
 import '../../../generated/l10n.dart';
 import 'package:flutter/material.dart';
 import '../../../Resources/Constant.dart';
-import '../../../Utils/WeekUtil.dart';
+import 'package:intl/intl.dart';
 
 class WeekTitle extends StatelessWidget {
   final int _maxShowDays;
@@ -10,7 +10,7 @@ class WeekTitle extends StatelessWidget {
   final bool _isShowMonth;
   final bool _isShowDate;
   final bool? _isWhiteMode;
-  final int _biasWeek;
+  final DateTime _monday;
 
   const WeekTitle(
       this._maxShowDays,
@@ -19,7 +19,7 @@ class WeekTitle extends StatelessWidget {
       this._isShowMonth,
       this._isShowDate,
       this._isWhiteMode,
-      this._biasWeek,
+      this._monday,
       {Key? key})
       : super(key: key);
 
@@ -27,15 +27,17 @@ class WeekTitle extends StatelessWidget {
     if (_isWhiteMode == null) {
       return null;
     } else {
-      return _isWhiteMode! ? Colors.white : Colors.black;
+      return _isWhiteMode ? Colors.white : Colors.black;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    int nowWeekDay = WeekUtil.getWeekDay();
-//    List<String> _dayList = WeekUtil.getDayList();
-    List<String> _dayList = WeekUtil.getTmpDayList(_biasWeek);
+    final now = DateTime.now();
+    final today = DateTime.utc(now.year, now.month, now.day);
+    final nowWeekDay = today.difference(_monday).inDays + 1;
+    final format = DateFormat('MM/dd');
+    final _dayList = List.generate(7, (i) => format.format(_monday.add(Duration(days: i))));
     List<Widget> _weekTitle = List.generate(
         _maxShowDays,
         (int i) => Expanded(
@@ -43,7 +45,6 @@ class WeekTitle extends StatelessWidget {
                 color:
                     i == nowWeekDay - 1 ? Colors.black12 : Colors.transparent,
                 height: _isShowDate ? _weekTitleHeight * 1.2 : _weekTitleHeight,
-//                height: 40,
                 child: Center(
                   child: _isShowDate
                       ? FittedBox(
@@ -86,8 +87,7 @@ class WeekTitle extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: <Widget>[
                             Text(
-//                              WeekUtil.getNowMonth().toString() +
-                              WeekUtil.getTmpMonth(_biasWeek).toString() +
+                              _monday.month.toString() +
                                   S.of(context).month,
                               style: TextStyle(
                                   fontSize: 12,
@@ -95,29 +95,20 @@ class WeekTitle extends StatelessWidget {
                                   color: getColor()),
                             ),
                             Text(
-//                              WeekUtil.getNowMonthName() + '.',
-                              WeekUtil.getTmpMonthName(_biasWeek) + '.',
+                              DateFormat('MMM', 'en_US').format(_monday) + '.',
                               style: TextStyle(fontSize: 10, color: getColor()),
                             )
                           ]),
                     )
                   : Center(
                       child: Text(
-                        WeekUtil.getTmpMonth(_biasWeek).toString() +
+                        _monday.month.toString() +
                             S.of(context).month,
-//                        WeekUtil.getNowMonth().toString() + S.of(context).month,
                         style: TextStyle(color: getColor()),
                       ),
                     ))
               : Container(width: _classTitleWidth),
-        )
-
-//        Container(width: _classTitleWidth)
-//        Container(
-//            width: _classTitleWidth,
-//            child: Center(
-//                child: Text(WeekUtil.getNowMonth().toString() + '月')))
-        );
+        ));
     return Row(children: _weekTitle);
   }
 }

@@ -14,9 +14,11 @@ struct TimelineView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(getCurrentDateString())
                         .font(.system(size: 16, weight: .semibold))
-                    Text("第\(currentWeek)周")
-                        .font(.system(size: 12))
-                        .foregroundColor(.secondary)
+                    if (1...25).contains(currentWeek) {
+                        Text("第\(currentWeek)周")
+                            .font(.system(size: 12))
+                            .foregroundColor(.secondary)
+                    }
                 }
                 Spacer()
                 Image(systemName: "calendar.badge.clock")
