@@ -35,6 +35,8 @@
 
 ## 如何支持更多学校
 
+沿用现有接口、只改学校条目和专用脚本时，可直接提交。若还需修改客户端或共享接口，请先按[核心开发要求](doc/documentation-standard.md#核心开发)启用提交检查。
+
 南哪课表解析课程的主要原理是通过打开页面，并通过 JS 脚本获取页面中的课程信息，然后解析出课程的时间、地点、教师等信息。
 
 涉及到的主要文件：
@@ -78,20 +80,11 @@
 
 同时使用带鸿蒙适配的 WebView 4.13.0、sqflite 2.4.2 和 fluttertoast 9.0.0，清除旧 Android v1 注册接口的依赖。系统分享插件暂保留原实现，并将仅移除 v1 注册代码的兼容补丁放在 `third_party/share_extend`（来源与变更见该目录的 `NJU_PATCHES.md`），无需修改本机 Pub 缓存。
 
-1. 根据 [Flutter OH 3.35](https://gitcode.com/CPF-Flutter/flutter_flutter/tree/3.35.8-ohos-1.0.4) 配置环境；不要对旧的 OH SDK 运行官方 `flutter upgrade`。
-2. 加载项目环境变量：`source tool/setup_ohos_env.sh` （配好环境之后就只需要每次开发打开终端执行一次）
-3. 安装并使用指定版本：`fvm install 3.35.8-ohos-1.0.4 && fvm use 3.35.8-ohos-1.0.4`（FVM 的 Flutter 仓库需配置为 `https://gitcode.com/CPF-Flutter/flutter_flutter.git`）。也可克隆该 tag，并将 `.fvm/flutter_sdk` 链接到 SDK 目录。
-4. 运行 `fvm flutter doctor -v` 检查环境变量配置，Flutter 与 OpenHarmony 都应为 `ok`
-5. 在 `external` 文件夹中 clone 依赖（若尚未 clone）
-  * `cd external`
-  * `git clone https://gitcode.com/openharmony-tpc/flutter_packages.git` 
-  * `git clone https://gitcode.com/nutpi/flutter_plus_plugins_package_info_plus.git`
-  * `git clone https://gitcode.com/openharmony-sig/fluttertpc_device_calendar`
-6. 如果在中国大陆网络下载失败，执行：
-  * `export USE_CN_FLUTTER_MIRROR=1`
-  * `source tool/setup_ohos_env.sh`
+首次开发请先看[开发文档索引](doc/index.md)和 [Flutter SDK 工作流](doc/flutter-fvm.md)。运行 `bash tool/ci/bootstrap.sh` 初始化仓库内 SDK 和本地依赖。遇到 OHOS 环境错误时，先执行 `source tool/setup_ohos_env.sh`。
 
-Android 构建需要 JDK 17、Android SDK 36、AGP 8.13 / Gradle 8.13。`targetSdkVersion` 沿用 33；新版 Flutter 的最低系统为 Android 7.0（API 24），因此不再支持 Android 6.0。更新后运行 `fvm flutter pub get`，不要手动改 `.pub-cache` 中的扫码插件。iOS 的 UMCommon / UMDevice 固定到带 ARM64 模拟器切片的官方 XCFramework 版本。4.1.0 起主应用最低支持 iOS 15，小组件仍需 iOS 17；真机与模拟器部署下限一致，支持 Xcode 27 构建。
+每次开始[核心开发](doc/documentation-standard.md#核心开发)前运行 `tool/install_git_hooks.sh` 确认文档钩子已接入，遇到冲突时按[接入指南](doc/documentation-standard.md#安装提交钩子)处理。[外围贡献](doc/documentation-standard.md#外围贡献)可免装。
+
+Android 构建需要 JDK 17、Android SDK 36、AGP 8.13 / Gradle 8.13。`targetSdkVersion` 沿用 33；新版 Flutter 的最低系统为 Android 7.0（API 24），因此不再支持 Android 6.0。更新后运行 `.fvm/flutter_sdk/bin/flutter pub get`，不要手动改 `.pub-cache` 中的扫码插件。iOS 的 UMCommon / UMDevice 固定到带 ARM64 模拟器切片的官方 XCFramework 版本。4.1.0 起主应用最低支持 iOS 15，小组件仍需 iOS 17；真机与模拟器部署下限一致，支持 Xcode 27 构建。
 
 ### 使用项目 SDK 构建
 
